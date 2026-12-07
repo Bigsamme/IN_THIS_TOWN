@@ -1,0 +1,20 @@
+# Host-side Python (3.11). Blender runs its own bundled Python for bpy work.
+pyyaml>=6.0
+requests>=2.31
+numpy>=1.26,<2.3
+pillow>=10.0
+soundfile>=0.12
+scipy>=1.11
+tqdm>=4.66
+
+# Voice + alignment
+faster-whisper>=1.0
+kokoro>=0.9.4
+misaki[en]>=0.9.4
+elevenlabs>=1.0
+
+# Optional LLM scripting (used when ANTHROPIC_API_KEY is set)
+anthropic>=0.40
+
+# Tests
+pytest>=8.0

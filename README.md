@@ -1,0 +1,38 @@
+# In This Town Studio
+
+Local pipeline that turns a one-sentence premise into a 9:16 animated Short using
+headless Blender, Kokoro/ElevenLabs TTS, faster-whisper word timing and FFmpeg.
+
+## Setup (macOS, Apple Silicon)
+
+```bash
+brew install uv espeak-ng ffmpeg
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python tools/setup_check.py --deep
+```
+
+Blender ≥ 4.2 is required. The binary is set in `config.yaml` (`blender.path`) or via
+`BLENDER_BIN`. The EEVEE engine id is chosen from the version automatically.
+
+Optional environment variables: `ELEVENLABS_API_KEY` (narrator), `ANTHROPIC_API_KEY`
+(script writing), `SKETCHFAB_TOKEN` (extra CC0/CC-BY assets).
+
+## Layout
+
+```
+assets/    downloaded + normalized .blend sets, characters, props, faces, audio (git-ignored)
+engine/    pipeline modules (script, voice, director, animator, camera, lighting, audio, QA, compose)
+tools/     setup_check.py, fetch_assets.py, prep_blend.py
+episodes/  one folder per generated Short (git-ignored)
+tests/     pytest suite
+```
+
+## Status
+
+- [x] Step 1 — environment, config, setup check
+- [ ] Step 2 — automated asset bootstrap
+- [ ] Step 3 — voice-first pipeline
+- [ ] Step 4 — director, animator, camera solver
+- [ ] Step 5 — QA contact sheets + composer
+- [ ] Step 6 — end-to-end `make_short.py`
