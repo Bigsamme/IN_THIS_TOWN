@@ -108,7 +108,7 @@ def inside(args):
     for name, c in chars:
         x = c.root.location.x
         h_body = c.manifest["height"]
-        for label, yaw in ANGLES:
+        for label, yaw in [a for a in ANGLES if a[0] in cfg["views"]]:
             c.root.rotation_euler = (0, 0, math.radians(yaw))
             bpy.context.view_layer.update()
             fov = 30.0
@@ -121,6 +121,9 @@ def inside(args):
         c.root.rotation_euler = (0, 0, math.radians(-14))
         stud = c.manifest.get("r6", {}).get("stud", 1 / 3)
         head_c = Vector((x, 0, 4.55 * stud))
+        if "face" not in cfg["views"] and not cfg.get("expressions"):
+            c.root.rotation_euler = (0, 0, 0)
+            continue
         if cfg.get("expressions"):
             for ex in sl.faces_meta()["expressions"]:
                 sl.set_expression(c, ex)
@@ -137,7 +140,7 @@ def inside(args):
 
 # ============================================================================ host side
 
-def compose(cast, tile_dir: Path, out: Path, expressions=False):
+def compose(cast, tile_dir: Path, out: Path, expressions=False, views=None):
     from PIL import Image, ImageDraw, ImageFont
     font_p = ROOT / "assets" / "fonts" / "LuckiestGuy-Regular.ttf"
     font = ImageFont.truetype(str(font_p), 34) if font_p.exists() else ImageFont.load_default()
@@ -147,8 +150,9 @@ def compose(cast, tile_dir: Path, out: Path, expressions=False):
         cols = [f"face_{e}" for e in exprs]
         heads = list(exprs)
     else:
-        cols = [a[0].replace("/", "-") for a in ANGLES] + ["face"]
-        heads = [a[0] for a in ANGLES] + ["face"]
+        views = views or [a[0] for a in ANGLES] + ["face"]
+        heads = [v for v in [a[0] for a in ANGLES] + ["face"] if v in views]
+        cols = [h.replace("/", "-") for h in heads]
     sc = 0.5
     tw, th = int(TILE_W * sc), int(TILE_H * sc)
     pad, top, left = 10, 56, 0
@@ -157,7 +161,14 @@ def compose(cast, tile_dir: Path, out: Path, expressions=False):
     H = top + len(cast) * (th + label_h + pad) + pad
     sheet = Image.new("RGB", (W, H), (24, 26, 32))
     d = ImageDraw.Draw(sheet)
-    d.text((pad, 12), "IN THIS TOWN - R6 cast turnaround", font=font, fill=(255, 255, 255))
+    title = "IN THIS TOWN - R6 cast turnaround"
+    tfont = font
+    if font_p.exists():
+        size = 34
+        while size > 14 and d.textlength(title, font=tfont) > W - 2 * pad:
+            size -= 2
+            tfont = ImageFont.truetype(str(font_p), size)
+    d.text((pad, 12), title, font=tfont, fill=(255, 255, 255))
     for r, name in enumerate(cast):
         y = top + r * (th + label_h + pad)
         d.text((pad, y + 6), name.upper(), font=font, fill=(255, 214, 64))
@@ -186,6 +197,8 @@ def main(argv=None):
     ap.add_argument("--pose", default=None, help="clip name to hold (e.g. idle)")
     ap.add_argument("--pose-frame", type=int, default=0)
     ap.add_argument("--expressions", action="store_true")
+    ap.add_argument("--views", nargs="+", default=["front", "3/4", "side", "back", "face"],
+                    help="subset of: front 3/4 side back face")
     ap.add_argument("--view", default=None, help="override view transform (e.g. Standard)")
     a = ap.parse_args(argv)
     sys.path.insert(0, str(ROOT))
@@ -195,7 +208,7 @@ def main(argv=None):
     color = rcfg.get("color", rcfg)
     tile_dir = ROOT / "assets" / "_cache" / "turnaround"
     job = {"cast": a.cast, "out_dir": str(tile_dir), "pose": a.pose, "pose_frame": a.pose_frame,
-           "expressions": a.expressions,
+           "expressions": a.expressions, "views": a.views,
            "view_transform": a.view or color.get("view_transform", "AgX"),
            "look": "None" if a.view == "Standard" else color.get("look", "None")}
     blender = find_blender()
@@ -205,7 +218,7 @@ def main(argv=None):
     if r.returncode != 0 or "TURN_RESULT" not in r.stdout:
         print(r.stdout[-3000:], r.stderr[-3000:])
         return 1
-    out = compose(a.cast, tile_dir, Path(a.out), a.expressions)
+    out = compose(a.cast, tile_dir, Path(a.out), a.expressions, a.views)
     print(out)
     return 0
 

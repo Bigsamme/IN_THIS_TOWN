@@ -49,8 +49,8 @@ HEAD_BOTTOM = 3.90  # studs above ground (head centre 4.5; tucks 0.1 into the to
 FACE_HALF_ANGLE = math.radians(78)  # the decal spans +-78 deg around the front
 
 # decal layout inside the face "square" (u across +-FACE_HALF_ANGLE, v across head height)
-EYES_RECT = (0.07, 0.42, 0.93, 0.86)   # u0, v0, u1, v1 of the eyes cell
-MOUTH_RECT = (0.26, 0.12, 0.74, 0.42)  # mouth cell
+EYES_RECT = (0.07, 0.345, 0.93, 0.785)  # u0, v0, u1, v1 of the eyes cell -> eye centres at 0.52 of head height
+MOUTH_RECT = (0.26, 0.10, 0.74, 0.38)  # mouth cell
 
 
 def log(*a):
@@ -546,10 +546,11 @@ def _finish(ob, mat, bevel_w=None, stud=1.0, smooth=True):
     return ob
 
 
-def brim(name, stud, mat, z, depth=0.62, width=1.0, tilt_deg=10, thick=0.06, yaw=0.0, segs=24, r_extra=0.0):
-    """Cap visor: half-ellipse in front of the head, tilted down."""
+def brim(name, stud, mat, z, depth=0.62, width=1.0, tilt_deg=10, thick=0.06, yaw=0.0, segs=24, r_extra=0.0,
+         R=None, arch=0.0):
+    """Cap visor: half-ellipse in front of the head, tilted down; `arch` bends the sides down (studs)."""
     bm = bmesh.new()
-    R = HEAD_R + 0.07 + r_extra
+    R = (HEAD_R + 0.07 + r_extra) if R is None else R
     pts = []
     a0 = math.acos(min(1.0, width))  # where the brim edge meets the crown
     for i in range(segs + 1):
@@ -560,7 +561,7 @@ def brim(name, stud, mat, z, depth=0.62, width=1.0, tilt_deg=10, thick=0.06, yaw
     for i in range(segs, -1, -1):  # inner edge follows the crown so the brim has no gap
         a = a0 + (math.pi - 2 * a0) * i / segs
         pts.append((math.cos(a) * (R - 0.04), -math.sin(a) * (R - 0.04)))
-    top = [bm.verts.new((x * stud, y * stud, z * stud)) for x, y in pts]
+    top = [bm.verts.new((x * stud, y * stud, (z - arch * (x / R) ** 2) * stud)) for x, y in pts]
     bm.faces.new(top)
     bm.normal_update()
     ob = _new_obj(name, bm)
@@ -654,9 +655,9 @@ def build_hair(style, stud, mat, prefix, under_hat=False):
         bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=0.30 * stud)
         bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0.28 * stud, (HEAD_BOTTOM + HEAD_H + 0.12) * stud))
         objs.append(_finish(_new_obj(f"{prefix}_bun", bm), mat))
-    elif style == "afro":  # big rounded volume that stays above the brows at the front
-        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.87, 0.50, 0.22), gap=0.10, thickness=0.30,
-                          jag=lambda th: 0.015 * math.sin(th * 14)))
+    elif style == "afro":  # segmented curls: a base cap plus a cluster of round puffs, hairline above the brows
+        objs.append(shell(f"{prefix}_hairbase", stud, mat, front_back(0.92, 0.52, 0.24), gap=0.04, thickness=0.12))
+        objs.append(afro_puffs(f"{prefix}_hair", stud, mat, front_back(0.95, 0.50, 0.18)))
     elif style == "side_part":
         objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.80, 0.58, 0.28), gap=0.045, thickness=0.14,
                           jag=lambda th: (0.10 if th < -deg(10) else -0.02) * (1 - min(1, abs(th) / deg(80)))))
@@ -694,15 +695,7 @@ def build_hat(style, stud, mat, prefix, accent=None, clear=0.0):
         return objs
     top = HEAD_BOTTOM + HEAD_H
     if style in ("cap", "cap_backwards"):
-        crown = shell(f"{prefix}_cap", stud, mat, cap_line, gap=0.06 + clear, thickness=0.07, top_squash=0.92)
-        objs.append(crown)
-        yaw = math.pi if style == "cap_backwards" else 0.0
-        objs.append(brim(f"{prefix}_capbrim", stud, mat, HEAD_BOTTOM + 0.89 * HEAD_H + 0.02, depth=0.48, width=0.80, tilt_deg=9,
-                         thick=0.08, yaw=yaw, r_extra=clear + 0.06))
-        bm = bmesh.new()  # button on top
-        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.07 * stud)
-        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, (top + 0.10 + clear) * stud))
-        objs.append(_finish(_new_obj(f"{prefix}_capbutton", bm), mat))
+        objs += baseball_cap(prefix, stud, mat, clear, backwards=(style == "cap_backwards"), accent=accent)
     elif style == "beanie":
         objs.append(shell(f"{prefix}_beanie", stud, mat, cap_line, gap=0.07 + clear, thickness=0.10, top_squash=0.85))
         cuff = smooth_plastic(f"{prefix}_beaniecuff", accent or srgb("#EEEEEE"))
@@ -720,7 +713,7 @@ def build_hat(style, stud, mat, prefix, accent=None, clear=0.0):
         objs.append(_finish(_new_obj(f"{prefix}_pompom", bm), cuff))
     elif style == "police_cap":
         bm = bmesh.new()
-        z0 = HEAD_BOTTOM + 0.87 * HEAD_H
+        z0 = HEAD_BOTTOM + 0.90 * HEAD_H
         _cyl(bm, (HEAD_R + 0.04 + clear) * stud, z0 * stud, (z0 + 0.20) * stud, r_top=(HEAD_R + 0.07 + clear) * stud)
         objs.append(_finish(_new_obj(f"{prefix}_hatband", bm), mat, bevel_w=0.02, stud=stud))
         bm = bmesh.new()
@@ -728,7 +721,8 @@ def build_hat(style, stud, mat, prefix, accent=None, clear=0.0):
         bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0.04 * stud, 0))
         objs.append(_finish(_new_obj(f"{prefix}_hatcrown", bm), mat, bevel_w=0.04, stud=stud))
         visor = smooth_plastic(f"{prefix}_visor", srgb("#141418"), roughness=0.15, spec=0.7)
-        objs.append(brim(f"{prefix}_visor", stud, visor, z0 + 0.02, depth=0.40, width=0.95, tilt_deg=12, thick=0.05, r_extra=clear))
+        objs.append(brim(f"{prefix}_visor", stud, visor, z0 + 0.02, depth=0.36, width=0.92, tilt_deg=5, thick=0.05, r_extra=clear,
+                         arch=0.05))
         gold = smooth_plastic(f"{prefix}_badge", accent or srgb("#F2C14E"), roughness=0.25, spec=0.8)
         bm = bmesh.new()
         _cyl(bm, 0.12 * stud, 0, 0.04 * stud, segs=6)
@@ -767,6 +761,171 @@ def build_hat(style, stud, mat, prefix, accent=None, clear=0.0):
     else:
         log("unknown hat", style)
     return objs
+
+
+def seamed_material(mat, panels=6, offset_deg=30.0, darken=0.72, width=0.035):
+    """Darker seam lines between the crown panels of a cap (object-space angle around Z)."""
+    nt = mat.node_tree
+    p = _principled(nt)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    at = nt.nodes.new("ShaderNodeMath")
+    at.operation = "ARCTAN2"
+    nt.links.new(sep.outputs["X"], at.inputs[0])
+    nt.links.new(sep.outputs["Y"], at.inputs[1])
+
+    def m(op, a, b=None):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        if hasattr(a, "is_linked") or hasattr(a, "links"):
+            nt.links.new(a, n.inputs[0])
+        else:
+            n.inputs[0].default_value = a
+        if b is not None:
+            if hasattr(b, "links"):
+                nt.links.new(b, n.inputs[1])
+            else:
+                n.inputs[1].default_value = b
+        return n.outputs[0]
+
+    f = m("FRACT", m("ADD", m("MULTIPLY", at.outputs[0], panels / (2 * math.pi)), offset_deg / (360 / panels)))
+    dist = m("MINIMUM", f, m("SUBTRACT", 1.0, f))
+    seam = m("LESS_THAN", dist, width)
+    base = tuple(p.inputs["Base Color"].default_value)
+    rgb = nt.nodes.new("ShaderNodeRGB")
+    rgb.outputs[0].default_value = base
+    dark = nt.nodes.new("ShaderNodeRGB")
+    dark.outputs[0].default_value = (base[0] * darken, base[1] * darken, base[2] * darken, 1)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    nt.links.new(seam, mix.inputs["Factor"])
+    nt.links.new(rgb.outputs[0], mix.inputs[6])
+    nt.links.new(dark.outputs[0], mix.inputs[7])
+    nt.links.new(mix.outputs[2], p.inputs["Base Color"])
+    return mat
+
+
+def cap_crown(name, stud, mat, rim, r, z_eq, dome_h, segments=48, rows=18, thick=0.06):
+    """Domed 6-panel crown: half-ellipsoid above z_eq, straight wall below it down to rim(th)."""
+    bm = bmesh.new()
+    cols = []
+    for i in range(segments):
+        th = 2 * math.pi * i / segments
+        thc = th if th <= math.pi else th - 2 * math.pi
+        zr = HEAD_BOTTOM + rim(thc) * HEAD_H
+        pts = []
+        if zr >= z_eq:
+            phi_end = math.acos(max(-1.0, min(1.0, (zr - z_eq) / dome_h)))
+            for k in range(rows + 1):
+                ph = 1e-4 + (phi_end - 1e-4) * k / rows
+                pts.append(Vector((math.sin(th) * r * math.sin(ph), -math.cos(th) * r * math.sin(ph), z_eq + dome_h * math.cos(ph))))
+        else:
+            n_d = rows - 5
+            for k in range(n_d + 1):
+                ph = 1e-4 + (math.pi / 2 - 1e-4) * k / n_d
+                pts.append(Vector((math.sin(th) * r * math.sin(ph), -math.cos(th) * r * math.sin(ph), z_eq + dome_h * math.cos(ph))))
+            for k in range(1, 6):
+                pts.append(Vector((math.sin(th) * r, -math.cos(th) * r, z_eq - (z_eq - zr) * k / 5)))
+        cols.append([p * stud for p in pts])
+    verts = [[bm.verts.new(p) for p in col] for col in cols]
+    for i in range(segments):
+        j = (i + 1) % segments
+        for k in range(rows):
+            bm.faces.new([verts[i][k], verts[i][k + 1], verts[j][k + 1], verts[j][k]])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = _new_obj(name, bm)
+    ob.data.materials.append(mat)
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    sol = ob.modifiers.new("Thickness", "SOLIDIFY")
+    sol.thickness = thick * stud
+    sol.offset = -1.0
+    sol.use_even_offset = True
+    sol.use_quality_normals = True
+    return ob
+
+
+def crown_radius_at(z, r, z_eq, dome_h):
+    if z <= z_eq:
+        return r
+    c = min(1.0, (z - z_eq) / dome_h)
+    return r * math.sqrt(max(0.0, 1 - c * c))
+
+
+def baseball_cap(prefix, stud, mat, clear, backwards=False, accent=None):
+    """Roblox-style baseball cap: domed 6-panel crown with seams, curved and slightly arched brim,
+    top button, and a small front emblem. Rim sits above the brows (CAP_LINE)."""
+    seamed_material(mat)
+    r = HEAD_R + 0.07 + clear
+    z_eq = HEAD_BOTTOM + 0.80 * HEAD_H
+    dome_h = HEAD_H * 0.20 + 0.28
+    rim = CAP_LINE
+    if backwards:
+        rim = lambda th: CAP_LINE(math.pi - abs(th))  # noqa: E731
+    objs = [cap_crown(f"{prefix}_cap", stud, mat, rim, r, z_eq, dome_h)]
+    z_front = HEAD_BOTTOM + CAP_LINE(0.0) * HEAD_H
+    R_front = crown_radius_at(z_front, r, z_eq, dome_h)
+    objs.append(brim(f"{prefix}_capbrim", stud, mat, z_front + 0.02, depth=0.52, width=0.80, tilt_deg=6, thick=0.07,
+                     yaw=math.pi if backwards else 0.0, R=R_front + 0.02, arch=0.07))
+    bm = bmesh.new()  # top button
+    bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.075 * stud)
+    bmesh.ops.scale(bm, vec=(1, 1, 0.6), verts=bm.verts)
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, (z_eq + dome_h + 0.01) * stud))
+    objs.append(_finish(_new_obj(f"{prefix}_capbutton", bm), mat))
+    if not backwards:  # small round emblem on the front panel
+        em = smooth_plastic(f"{prefix}_capemblem", accent or srgb("#F2F3F3"))
+        bm = bmesh.new()
+        _cyl(bm, 0.11 * stud, 0, 0.02 * stud, segs=24)
+        zc = z_front + 0.17
+        ph = math.acos(max(-1, min(1, (zc - z_eq) / dome_h))) if zc > z_eq else math.pi / 2
+        n = Vector((0, -math.sin(ph) / r, math.cos(ph) / dome_h)).normalized()
+        rot = Vector((0, 0, 1)).rotation_difference(n).to_matrix().to_4x4()
+        pos = Vector((0, -r * math.sin(ph), z_eq + dome_h * math.cos(ph)))
+        bmesh.ops.transform(bm, matrix=Matrix.Translation(pos * stud) @ rot, verts=bm.verts)
+        objs.append(_finish(_new_obj(f"{prefix}_capemblem", bm), em))
+    return objs
+
+
+def afro_puffs(name, stud, mat, hairline, n=90, seed=7):
+    """Curly afro made of overlapping round puffs on an ellipsoid around the head (segmented look)."""
+    import random as _r
+    rnd = _r.Random(seed)
+    bm = bmesh.new()
+    cz = HEAD_BOTTOM + 0.78 * HEAD_H
+    ax, ay, az = 0.80, 0.80, 0.66
+    golden = math.pi * (3 - math.sqrt(5))
+    for i in range(n * 2):
+        zf = 1 - (i + 0.5) / (n * 2) * 2          # -1..1
+        rr = math.sqrt(max(0.0, 1 - zf * zf))
+        a = golden * i
+        p = Vector((math.cos(a) * rr * ax, math.sin(a) * rr * ay + 0.06, cz + zf * az))
+        th = math.atan2(p.x, -p.y)
+        hz = (p.z - HEAD_BOTTOM) / HEAD_H
+        if hz < hairline(th):
+            continue
+        rad = 0.20 + 0.07 * rnd.random()
+        ret = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=9, radius=rad * stud)
+        bmesh.ops.translate(bm, verts=ret["verts"], vec=p * stud)
+    ob = _new_obj(name, bm)
+    return _finish(ob, mat)
+
+
+def eye_targets(stud):
+    """World points (rest pose, meters) that must stay visible: both eye centres, eye tops and outer edges."""
+    ex0, ey0, ex1, ey1 = EYES_RECT
+    v_c = ey0 + (ey1 - ey0) * 0.40           # make_faces: eye centre 60% down the cell
+    v_top = v_c + (ey1 - ey0) * (70 / 256)   # eye half-height in the cell
+    pts = []
+    for side, ucell in (("R", 0.30), ("L", 0.70)):
+        u = ex0 + (ex1 - ex0) * ucell
+        th = (u - 0.5) * 2 * FACE_HALF_ANGLE
+        dth = (ex1 - ex0) * (54 / 512) * 2 * FACE_HALF_ANGLE * 0.75
+        for name, (t, v) in {"centre": (th, v_c), "top": (th, v_top - 0.01), "inner": (th + (dth if side == "R" else -dth), v_c),
+                             "outer": (th - (dth if side == "R" else -dth), v_c)}.items():
+            pts.append((f"{side}_{name}", head_surface(t, v, stud, offset=0.002 / stud)))
+    return pts
 
 
 def build_glasses(style, stud, mat, prefix):
@@ -945,7 +1104,7 @@ def build(arm, spec, stud, prefix, faces, outfits, old_height):
     m_arms = clothing_material(f"{prefix}_arms", c_arms, shirt, None)
     m_legs = clothing_material(f"{prefix}_legs", c_legs, None, pants)
     eyes_png = faces.get("eyes_f") if spec.get("face_variant") == "f" and faces.get("eyes_f") else faces.get("eyes")
-    m_head, layers = head_material(f"{prefix}_head", c_head, eyes_png, faces.get("eyes_grid", [3, 2]),
+    m_head, layers = head_material(f"{prefix}_head", c_head, eyes_png, faces.get("eyes_grid", [3, 3]),
                                    faces.get("mouth"), faces.get("mouth_grid", [2, 2]))
 
     parts = {

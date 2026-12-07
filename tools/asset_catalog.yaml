@@ -68,7 +68,7 @@ characters:
       skin: "#EAB892"
       face_variant: f
       hair: {style: ponytail, color: "#2A1B14"}
-      default_expression: smug
+      default_expression: neutral   # open eyes; smug/bored are expression states
       outfit:
         shirt: {style: jacket, color: "#8E4FD1", accent: "#F2F3F3"}
         pants: {style: jeans, color: "#2E4A7A", shoes: "#F2F3F3", sole: "#D9D9D9"}

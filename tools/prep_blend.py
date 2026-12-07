@@ -1199,6 +1199,73 @@ def clean_painted_face(head_obj, out_dir):
     return {"skin": [round(float(c), 4) for c in skin], "erased_px": int(erase.sum()), "region_px": [x0, y0, x1, y1]}
 
 
+EYE_CAMS = [  # (yaw deg, pitch deg, distance m) around the head: front, 3/4 both sides, player-cam heights, close-up
+    (yaw, pitch, dist) for yaw in (0, 38, -38) for pitch in (0, 12, 22) for dist in (3.0,)] + [(0, 3, 0.9), (38, 3, 0.9), (-38, 3, 0.9)]
+
+
+def _world_bvh(ob):
+    dg = bpy.context.evaluated_depsgraph_get()
+    eo = ob.evaluated_get(dg)
+    me = eo.to_mesh()
+    mw = ob.matrix_world
+    verts = [mw @ v.co for v in me.vertices]
+    polys = [tuple(p.vertices) for p in me.polygons]
+    eo.to_mesh_clear()
+    return BVHTree.FromPolygons(verts, polys) if polys else None
+
+
+def eye_sightlines(arm, stud, accessories):
+    """Rays from every EYE_CAMS camera to each eye sample point; returns {object name: [blocked ray labels]}."""
+    bpy.context.view_layer.update()
+    head_c = arm.matrix_world @ Vector((0, 0, 4.5 * stud))
+    trees = {o.name: _world_bvh(o) for o in accessories}
+    blocked = {}
+    for label, p in r6_avatar.eye_targets(stud):
+        tgt = arm.matrix_world @ p
+        for yaw, pitch, dist in EYE_CAMS:
+            y, pt = math.radians(yaw), math.radians(pitch)
+            cam = head_c + Vector((math.sin(y) * math.cos(pt), -math.cos(y) * math.cos(pt), math.sin(pt))) * dist
+            d = tgt - cam
+            L = d.length
+            # the far eye in a 3/4 view may turn away from the lens; only test points that face the camera
+            nrm = Vector((tgt.x - head_c.x, tgt.y - head_c.y, 0)).normalized()
+            if nrm.dot(-d.normalized()) < 0.15:
+                continue
+            for name, tree in trees.items():
+                if tree is None:
+                    continue
+                hit = tree.ray_cast(cam, d.normalized(), L - 1e-3)
+                if hit[0] is not None:
+                    blocked.setdefault(name, []).append(f"{label}@yaw{yaw}/pitch{pitch}/d{dist}")
+    return blocked
+
+
+def ensure_eye_clearance(arm, stud, step=0.03, max_raise=0.36):
+    """Automated check after parenting hats/hair: both eyes must be visible from the front, 3/4 and
+    close-up cameras (glasses excluded: their open frames sit around the eyes). Blocking hat/hair
+    groups are raised along the head bone until clear; fails the build if they cannot be cleared."""
+    acc = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.get("accessory") in ("hat", "hair")]
+    first = eye_sightlines(arm, stud, acc)
+    raised = {}
+    blocked = first
+    while blocked:
+        kinds = {bpy.data.objects[n]["accessory"] for n in blocked}
+        if any(raised.get(k, 0.0) + step > max_raise + 1e-9 for k in kinds):
+            break
+        for k in kinds:
+            for o in acc:
+                if o.get("accessory") == k:
+                    o.matrix_world = Matrix.Translation((0, 0, step * stud)) @ o.matrix_world
+            raised[k] = round(raised.get(k, 0.0) + step, 3)
+        blocked = eye_sightlines(arm, stud, acc)
+    res = {"ok": not blocked, "rays_per_eye_point": len(EYE_CAMS), "initially_blocked": sorted(first),
+           "raised_studs": raised, "still_blocked": {k: v[:4] for k, v in blocked.items()}}
+    log("eye clearance:", res)
+    if blocked:
+        raise RuntimeError(f"eyes still covered after raising accessories: {res['still_blocked']}")
+    return res
+
+
 def process_r6_character(job, arm):
     """Authentic R6 avatar on the converted rig: procedural body, template clothes, head decal, 3D accessories."""
     opts = job.get("options", {})
@@ -1210,6 +1277,7 @@ def process_r6_character(job, arm):
     old_h = float(opts.get("target_height", 1.7))
     res = r6_avatar.build(arm, opts["r6"], stud, job["name"], faces, opts.get("outfits") or {}, old_h)
     bpy.context.view_layer.update()
+    eye_check = ensure_eye_clearance(arm, stud)
     mapping = job.get("_bone_map") or map_bones(arm)
     arm["bone_map"] = json.dumps(mapping)
     arm["r6"] = True
@@ -1226,6 +1294,7 @@ def process_r6_character(job, arm):
         "actions": list_actions(),
         "face": res["face"],
         "rig_type": "r6",
+        "eye_clearance": eye_check,
         "r6": {"stud": stud, "proportions_studs": res["proportions_studs"],
                "root_motion_scale": res["root_motion_scale"], "spec": opts["r6"]},
         "forward": "-Y",

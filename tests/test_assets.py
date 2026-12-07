@@ -81,6 +81,7 @@ def test_r6_contract():
         for k in ("HatAttachment", "HairAttachment", "FaceFrontAttachment", "RightGripAttachment", "LeftFootAttachment"):
             assert k in m["attachments"], (m["name"], k)
         assert m["textures"]["missing"] == []
+        assert m["eye_clearance"]["ok"] and not m["eye_clearance"]["still_blocked"], m["name"]
         assert any(a["name"] == "walk" for a in m["actions"]) and any(a["name"] == "idle" for a in m["actions"])
 
 

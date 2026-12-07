@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the 2D face atlases (transparent PNG) used by the swappable face planes.
 
-assets/faces/face_atlas.png   3x2 grid (face_atlas_f.png: lashes + finer brows), eyes+brows: neutral happy angry / shocked smug scared
+assets/faces/face_atlas.png   3x3 grid (face_atlas_f.png: lashes + finer brows), eyes+brows: neutral happy angry / shocked smug scared / bored sad
 assets/faces/mouth_atlas.png  2x2 grid:            closed open_small / open_wide o_shape
 assets/faces/faces.json       index lookup for animator.py
 
@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "faces"
 
-EXPRESSIONS = ["neutral", "happy", "angry", "shocked", "smug", "scared"]
+EXPRESSIONS = ["neutral", "happy", "angry", "shocked", "smug", "scared", "bored", "sad"]
 MOUTHS = ["closed", "open_small", "open_wide", "o_shape"]
 INK = (18, 18, 22, 255)
 WHITE = (255, 255, 255, 255)
@@ -32,6 +32,11 @@ OUT_SCALE = 2
 def _eye(d: ImageDraw.ImageDraw, cx, cy, w, h, kind):
     if kind == "happy":  # upside-down U arcs
         d.arc([cx - w, cy - h * 0.6, cx + w, cy + h * 1.1], 200, 340, fill=INK, width=int(h * 0.38))
+        return
+    if kind == "bored":  # heavy flat lids over both eyes, pupils low
+        d.ellipse([cx - w * 0.8, cy - h * 0.45, cx + w * 0.8, cy + h * 0.9], fill=INK)
+        d.rectangle([cx - w, cy - h * 1.2, cx + w, cy + h * 0.22], fill=(0, 0, 0, 0))
+        d.rectangle([cx - w * 0.95, cy + h * 0.12, cx + w * 0.95, cy + h * 0.30], fill=INK)
         return
     if kind == "smug":   # half-lidded
         d.ellipse([cx - w * 0.8, cy - h * 0.55, cx + w * 0.8, cy + h * 0.85], fill=INK)
@@ -52,7 +57,7 @@ def _eye(d: ImageDraw.ImageDraw, cx, cy, w, h, kind):
 
 def _lashes(d, cx, cy, w, h, kind, side):
     """Female variant: three short lashes spaced along the upper-outer rim of each eye."""
-    if kind in {"happy", "smug"}:
+    if kind in {"happy", "smug", "bored"}:
         return
     rx, ry = (w * 1.0, h * 0.95) if kind in {"shocked", "scared"} else (w * 0.75, h)
     out = -1 if side == "R" else 1  # character's right eye sits on image left: lashes point outward
@@ -85,6 +90,10 @@ def _brow(d, cx, cy, w, kind, side, variant="m"):
             d.line([cx - w, cy - w * 0.25, cx + w, cy - w * 0.25], fill=INK, width=t)
         else:
             d.arc([cx - w, cy - w * 0.8, cx + w, cy + w * 0.3], 200, 340, fill=INK, width=t)
+    elif kind == "sad":  # inner ends raised
+        d.line([cx - w, cy + w * 0.30 * s, cx + w, cy - w * 0.30 * s], fill=INK, width=t)
+    elif kind == "bored":
+        d.line([cx - w * 0.9, cy + w * 0.35, cx + w * 0.9, cy + w * 0.35], fill=INK, width=t)
     elif kind == "happy":
         d.arc([cx - w, cy - w * 0.55, cx + w, cy + w * 0.5], 210, 330, fill=INK, width=t)
     # neutral: no brows (classic toy look)
@@ -133,11 +142,11 @@ def atlas(cells, cols, rows):
 
 def main(out_dir: Path = OUT):
     out_dir.mkdir(parents=True, exist_ok=True)
-    atlas([draw_eyes(k) for k in EXPRESSIONS], 3, 2).save(out_dir / "face_atlas.png")
-    atlas([draw_eyes(k, variant="f") for k in EXPRESSIONS], 3, 2).save(out_dir / "face_atlas_f.png")
+    atlas([draw_eyes(k) for k in EXPRESSIONS], 3, 3).save(out_dir / "face_atlas.png")
+    atlas([draw_eyes(k, variant="f") for k in EXPRESSIONS], 3, 3).save(out_dir / "face_atlas_f.png")
     atlas([draw_mouth(k) for k in MOUTHS], 2, 2).save(out_dir / "mouth_atlas.png")
     meta = {
-        "face_atlas": "face_atlas.png", "face_atlas_f": "face_atlas_f.png", "face_grid": [3, 2],
+        "face_atlas": "face_atlas.png", "face_atlas_f": "face_atlas_f.png", "face_grid": [3, 3],
         "expressions": {k: i for i, k in enumerate(EXPRESSIONS)},
         "mouth_atlas": "mouth_atlas.png", "mouth_grid": [2, 2],
         "mouths": {k: i for i, k in enumerate(MOUTHS)},
