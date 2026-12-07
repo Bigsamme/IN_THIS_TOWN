@@ -36,11 +36,19 @@ x-char: &char
   url: "https://opengameart.org/content/blocky-characters"
   options: {target_height: 1.7}
 
+# Cast roster (names, roles, relative heights) follows CocajolaOffical/town-story-engine (MIT);
+# every look below is our own design, built procedurally - none of their avatar/catalog items are used.
+# height: 1.0 kid, 1.1 default adult (1.70 m), 1.2 tall adult, 0.85 elf -> stud = stud_m * height / 1.1
+x-blk: &blk {<<: *blocky, member: "Models/GLB format/character-e.glb"}
 characters:
+  # ---------------------------------------------------------------- main kids
   - <<: *char
-    name: kid
+    name: red
+    role: main kid
+    aliases: [kid]
+    height: 1.0
     tags: [protagonist, hero, kid, red-cap]
-    src: {<<: *blocky, member: "Models/GLB format/character-e.glb"}
+    src: *blk
     r6:
       skin: "#FFCC99"
       hair: {style: short, color: "#6B3E1E"}
@@ -50,9 +58,98 @@ characters:
         shirt: {style: tee, color: "#1E6FD9", detail: [{kind: emblem, shape: star, color: "#F5CD30", size: 20, y: 0.42}]}
         pants: {style: jeans, color: "#24324F", shoes: "#C4281C", sole: "#F2F3F3"}
   - <<: *char
-    name: friend
-    tags: [friend, sidekick, green-hoodie]
-    src: {<<: *blocky, member: "Models/GLB format/character-b.glb"}
+    name: remy
+    role: main kid (selfies)
+    height: 1.0
+    tags: [protagonist, kid, phone, selfie, yellow-hoodie]
+    src: *blk
+    r6:
+      skin: "#CC8E69"
+      hair: {style: curly, color: "#1E140E"}
+      default_expression: happy
+      outfit:
+        shirt: {style: hoodie, color: "#F5B92E", accent: "#F2F3F3", detail: [{kind: emblem, shape: bolt, color: "#E0457B", size: 18, y: 0.40}]}
+        pants: {style: shorts, color: "#2B3A67", shoes: "#F2F3F3", sole: "#C9C9C9", socks: "#F2F3F3"}
+  - <<: *char
+    name: nora
+    role: best friend girl
+    height: 1.0
+    tags: [best-friend, girl, kid, overalls]
+    src: *blk
+    r6:
+      skin: "#7C5C46"
+      face_variant: f
+      hair: {style: puffs, color: "#1E140E", tie: "#F5CD30"}
+      default_expression: happy
+      outfit:
+        shirt: {style: tee, color: "#2FB5A8", detail: [{kind: heart, color: "#F2F3F3", size: 14, y: 0.30}]}
+        pants: {style: overalls, color: "#4A6FA5", shoes: "#E0457B", sole: "#F2F3F3"}
+  - <<: *char
+    name: jax
+    role: popular rival
+    height: 1.0
+    tags: [rival, popular, kid, varsity]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      hair: {style: spiky, color: "#E8C547"}
+      default_expression: smug
+      outfit:
+        shirt: {style: jacket, color: "#B3121A", accent: "#F2F3F3", detail: [{kind: stripe, color: "#F2F3F3"}, {kind: emblem, shape: bolt, color: "#F5CD30", size: 16, y: 0.36}]}
+        pants: {style: jeans, color: "#1F1F24", shoes: "#F2F3F3", sole: "#B3121A"}
+  # ---------------------------------------------------------------- classmates
+  - <<: *char
+    name: mia
+    role: classmate girl
+    aliases: [teen]
+    height: 1.0
+    tags: [classmate, girl, kid, purple-jacket]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      face_variant: f
+      hair: {style: ponytail, color: "#2A1B14"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: jacket, color: "#8E4FD1", accent: "#F2F3F3"}
+        pants: {style: jeans, color: "#2E4A7A", shoes: "#F2F3F3", sole: "#D9D9D9"}
+  - <<: *char
+    name: theo
+    role: shy kid
+    height: 1.0
+    tags: [shy, quiet, kid, glasses, headphones]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      hair: {style: messy, color: "#C1652F"}
+      hat: {style: headphones, color: "#3B3F46", accent: "#5BA4E6"}
+      glasses: {style: round, color: "#2B2B2E"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: sweater, color: "#6E8B74"}
+        pants: {style: slacks, color: "#C7AC78", shoes: "#5B5F66", sole: "#F2F3F3"}
+  - <<: *char
+    name: zoe
+    role: classmate girl
+    height: 1.0
+    tags: [classmate, girl, kid, dress, bow]
+    src: *blk
+    r6:
+      skin: "#694028"
+      face_variant: f
+      hair: {style: bob, color: "#1E140E"}
+      hat: {style: bow, color: "#E0457B"}
+      default_expression: happy
+      outfit:
+        shirt: {style: dress, color: "#F5CD30", detail: [{kind: emblem, shape: circle, color: "#F2F3F3", size: 10, y: 0.30}]}
+        pants: {style: skirt, color: "#F5CD30", shoes: "#E0457B", sole: "#F2F3F3", socks: "#F2F3F3"}
+  - <<: *char
+    name: ben
+    role: classmate
+    aliases: [friend]
+    height: 1.0
+    tags: [classmate, friend, kid, green-hoodie]
+    src: *blk
     r6:
       skin: "#7C5C46"
       hair: {style: afro, color: "#1E140E"}
@@ -61,21 +158,337 @@ characters:
         shirt: {style: hoodie, color: "#3E9B4F"}
         pants: {style: slacks, color: "#C7AC78", shoes: "#2B2B2E", sole: "#F2F3F3"}
   - <<: *char
-    name: teen
-    tags: [teen, girl, purple-hoodie, rival]
-    src: {<<: *blocky, member: "Models/GLB format/character-f.glb"}
+    name: dex
+    role: classmate
+    height: 1.0
+    tags: [classmate, kid, sporty]
+    src: *blk
+    r6:
+      skin: "#A0705A"
+      hair: {style: buzz, color: "#16110E"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: tee, color: "#E8742F", detail: [{kind: stripes, color: "#F2F3F3", count: 3}]}
+        pants: {style: shorts, color: "#3A3F4A", shoes: "#2FB5A8", sole: "#F2F3F3", socks: "#F2F3F3"}
+  - <<: *char
+    name: kai
+    role: classmate
+    height: 1.0
+    tags: [classmate, kid, backwards-cap]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      hair: {style: side_part, color: "#16110E"}
+      hat: {style: cap_backwards, color: "#2B65C4"}
+      default_expression: happy
+      outfit:
+        shirt: {style: polo, color: "#2FA6A0", accent: "#F2F3F3"}
+        pants: {style: jeans, color: "#3B5A8C", shoes: "#2B2B2E", sole: "#F2F3F3"}
+  - <<: *char
+    name: milo
+    role: classmate
+    height: 1.0
+    tags: [classmate, kid, beanie]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      hair: {style: short, color: "#D9B26A"}
+      hat: {style: beanie, color: "#E8742F", accent: "#F2F3F3"}
+      default_expression: happy
+      outfit:
+        shirt: {style: tee, color: "#5FAF4E", detail: [{kind: emblem, shape: circle, color: "#F5CD30", size: 18, y: 0.42}]}
+        pants: {style: jeans, color: "#2E4A7A", shoes: "#C4281C", sole: "#F2F3F3"}
+  - <<: *char
+    name: ivy
+    role: classmate girl
+    height: 1.0
+    tags: [classmate, girl, kid, headband]
+    src: *blk
+    r6:
+      skin: "#CC8E69"
+      face_variant: f
+      hair: {style: long, color: "#8B3A1A"}
+      hat: {style: headband, color: "#3E9B4F"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: cardigan, color: "#3E9B4F", inner: "#F2F3F3", accent: "#F5CD30"}
+        pants: {style: skirt, color: "#2B3A67", shoes: "#3A2A1E", sole: "#3A2A1E", socks: "#F2F3F3"}
+  - <<: *char
+    name: lily
+    role: classmate girl
+    height: 1.0
+    tags: [classmate, girl, kid, pigtails]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      face_variant: f
+      hair: {style: pigtails, color: "#E8C547", tie: "#E0457B"}
+      default_expression: happy
+      outfit:
+        shirt: {style: tee, color: "#F4A6C6", detail: [{kind: heart, color: "#E0457B", size: 16, y: 0.40}]}
+        pants: {style: skirt, color: "#6C8EBF", shoes: "#F2F3F3", sole: "#E0457B", socks: "#F2F3F3"}
+  - <<: *char
+    name: skye
+    role: influencer girl
+    height: 1.0
+    tags: [influencer, girl, kid, phone, pink-hair]
+    src: *blk
     r6:
       skin: "#EAB892"
       face_variant: f
-      hair: {style: ponytail, color: "#2A1B14"}
-      default_expression: neutral   # open eyes; smug/bored are expression states
+      hair: {style: long, color: "#F08CC0"}
+      hat: {style: headband, color: "#F2F3F3"}
+      default_expression: smug
       outfit:
-        shirt: {style: jacket, color: "#8E4FD1", accent: "#F2F3F3"}
-        pants: {style: jeans, color: "#2E4A7A", shoes: "#F2F3F3", sole: "#D9D9D9"}
+        shirt: {style: tee, color: "#F2F3F3", detail: [{kind: heart, color: "#E0457B", size: 18, y: 0.40}]}
+        pants: {style: jeans, color: "#9DB8DE", shoes: "#F2F3F3", sole: "#F4A6C6"}
+  - <<: *char
+    name: tess
+    role: quiet girl with a camera
+    height: 1.0
+    tags: [quiet, girl, kid, camera, beanie]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      face_variant: f
+      hair: {style: bob, color: "#3A2418"}
+      hat: {style: beanie, color: "#D9A436", accent: "#F2F3F3"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: sweater, color: "#2B3A67", detail: [{kind: strap, color: "#1B1B1F", width: 6}]}
+        pants: {style: jeans, color: "#4A5A70", shoes: "#C4281C", sole: "#F2F3F3"}
+  # ---------------------------------------------------------------- elves
+  - <<: *char
+    name: holly
+    role: elf girl
+    height: 0.85
+    tags: [elf, girl, christmas, north-pole]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      face_variant: f
+      hair: {style: pigtails, color: "#A0301E", tie: "#F2F3F3"}
+      hat: {style: elf_hat, color: "#2F8F3F", accent: "#C4281C"}
+      ears: elf
+      default_expression: happy
+      outfit:
+        shirt: {style: dress, color: "#2F8F3F", detail: [{kind: fur_trim, color: "#F2F3F3"}]}
+        pants: {style: skirt, color: "#2F8F3F", shoes: "#C4281C", sole: "#C4281C", socks: "#C4281C"}
+  - <<: *char
+    name: pip
+    role: elf boy
+    height: 0.85
+    tags: [elf, boy, christmas, north-pole]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      hair: {style: short, color: "#6B3E1E"}
+      hat: {style: elf_hat, color: "#C4281C", accent: "#2F8F3F"}
+      ears: elf
+      default_expression: happy
+      outfit:
+        shirt: {style: longsleeve, color: "#2F8F3F", detail: [{kind: stripes, color: "#C4281C", count: 2}]}
+        pants: {style: shorts, color: "#C4281C", shoes: "#2F8F3F", sole: "#2F8F3F", socks: "#F2F3F3", belt_color: "#1B1B1F"}
+  # ---------------------------------------------------------------- family
+  - <<: *char
+    name: mom
+    role: mom
+    height: 1.16
+    tags: [parent, mom, family]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      face_variant: f
+      hair: {style: bob, color: "#6B3E1E"}
+      default_expression: happy
+      outfit:
+        shirt: {style: cardigan, color: "#E07A5F", inner: "#F2F3F3", accent: "#F2F3F3"}
+        pants: {style: jeans, color: "#3B5A8C", shoes: "#8A5A3C", sole: "#5C3A24", sneakers: false}
+  - <<: *char
+    name: dad
+    role: dad
+    height: 1.2
+    tags: [parent, dad, family, beard]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      hair: {style: side_part, color: "#5A3A22"}
+      beard: {style: short, color: "#5A3A22"}
+      default_expression: happy
+      outfit:
+        shirt: {style: polo, color: "#2B3A67", accent: "#F2F3F3"}
+        pants: {style: slacks, color: "#C7AC78", shoes: "#3A2A1E", sneakers: false}
+  - <<: *char
+    name: dad_rain
+    role: dad in a raincoat
+    height: 1.2
+    tags: [parent, dad, family, rain, raincoat]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      hair: {style: side_part, color: "#5A3A22"}
+      hat: {style: hood, color: "#F5CD30"}
+      beard: {style: short, color: "#5A3A22"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: jacket, color: "#F5CD30", accent: "#E0B21E"}
+        pants: {style: jeans, color: "#2B3A67", shoes: "#2F6B3F", sneakers: false, shoe_height: 0.22, coat: "#F5CD30", coat_length: 0.5}
+  - <<: *char
+    name: rosa
+    role: remy's mom
+    height: 1.16
+    tags: [parent, mom, family]
+    src: *blk
+    r6:
+      skin: "#CC8E69"
+      face_variant: f
+      hair: {style: bun, color: "#1E140E"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: sweater, color: "#8E2A3A"}
+        pants: {style: slacks, color: "#1F1F24", shoes: "#1F1F24", sneakers: false}
+  - <<: *char
+    name: grandma
+    role: grandma
+    height: 1.1
+    tags: [grandma, family, elder, glasses]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      face_variant: f
+      hair: {style: bun, color: "#E6E6E6"}
+      glasses: {style: round, color: "#7A5C9E"}
+      default_expression: happy
+      outfit:
+        shirt: {style: cardigan, color: "#A889C9", inner: "#F2F3F3", accent: "#F2F3F3"}
+        pants: {style: skirt, color: "#6B4C7A", shoes: "#5C3A24", sole: "#5C3A24", sneakers: false, socks: "#EAD9C6"}
+  # ---------------------------------------------------------------- school
+  - <<: *char
+    name: teacher
+    role: teacher
+    height: 1.2
+    tags: [teacher, school, adult, glasses]
+    src: *blk
+    r6:
+      skin: "#7C5C46"
+      face_variant: f
+      hair: {style: curly, color: "#1E140E"}
+      glasses: {style: rect, color: "#B3121A"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: cardigan, color: "#4F7CAC", inner: "#F2F3F3", accent: "#F2F3F3", detail: [{kind: name_tag, color: "#F2F3F3"}]}
+        pants: {style: skirt, color: "#5B5F66", shoes: "#1F1F24", sole: "#1F1F24", sneakers: false}
+  - <<: *char
+    name: principal
+    role: principal
+    height: 1.25
+    tags: [principal, school, authority, suit, mustache]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      hair: {style: balding, color: "#8C8C8C"}
+      glasses: {style: rect, color: "#1B1B1F"}
+      beard: {style: mustache, color: "#6E6E6E"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: suit, color: "#24324F", accent: "#B3121A"}
+        pants: {style: slacks, color: "#24324F", shoes: "#111114", sneakers: false}
+  - <<: *char
+    name: lunchlady
+    role: lunch lady
+    height: 1.15
+    tags: [lunch-lady, school, cafeteria, hairnet, apron]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      face_variant: f
+      hair: {style: curly, color: "#A0301E"}
+      hat: {style: hairnet, color: "#F2F3F3"}
+      default_expression: bored
+      outfit:
+        shirt: {style: tee, color: "#9DC9A8", detail: [{kind: apron, color: "#F2F3F3"}, {kind: name_tag, color: "#F5CD30"}]}
+        pants: {style: slacks, color: "#5B5F66", shoes: "#F2F3F3", sole: "#C9C9C9"}
+  # ---------------------------------------------------------------- town
+  - <<: *char
+    name: doctor
+    role: doctor
+    height: 1.2
+    tags: [doctor, hospital, lab-coat, stethoscope]
+    src: *blk
+    r6:
+      skin: "#694028"
+      hair: {style: buzz, color: "#16110E"}
+      beard: {style: short, color: "#16110E"}
+      glasses: {style: rect, color: "#3A3F4A"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: jacket, color: "#F2F3F3", accent: "#3C8D93", detail: [{kind: stethoscope, color: "#2B2B2E"}, {kind: pocket, color: "#F2F3F3", pens: true}]}
+        pants: {style: slacks, color: "#3C8D93", shoes: "#F2F3F3", sole: "#C9C9C9", coat: "#F2F3F3", coat_length: 0.45}
+  - <<: *char
+    name: doctor_suit
+    role: the doctor in a space suit
+    height: 1.2
+    tags: [doctor, astronaut, space-suit, helmet]
+    src: *blk
+    r6:
+      skin: "#694028"
+      hair: {style: buzz, color: "#16110E"}
+      beard: {style: short, color: "#16110E"}
+      hat: {style: space_helmet, accent: "#A3A2A5"}
+      default_expression: shocked
+      outfit:
+        shirt: {style: spacesuit, color: "#F2F3F3", accent: "#E8742F"}
+        pants: {style: slacks, color: "#F2F3F3", shoes: "#A3A2A5", sneakers: false, shoe_height: 0.24, knee_pads: "#A3A2A5", belt_color: "#E8742F"}
+  - <<: *char
+    name: fogg
+    role: mailman Mr. Fogg
+    height: 1.2
+    tags: [mailman, post, delivery, mustache]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      hair: {style: short, color: "#9A9A9A"}
+      hat: {style: police_cap, color: "#2C4A7E", accent: "#F2F3F3"}
+      beard: {style: mustache, color: "#9A9A9A"}
+      default_expression: neutral
+      outfit:
+        shirt: {style: polo, color: "#8DB6E0", accent: "#2C4A7E", detail: [{kind: strap, color: "#7A4E2D", width: 8}, {kind: emblem, shape: circle, color: "#2C4A7E", size: 10, y: 0.32}]}
+        pants: {style: shorts, color: "#2C4A7E", shoes: "#1B1B1F", sneakers: false, socks: "#F2F3F3"}
+  - <<: *char
+    name: pizza_guy
+    role: pizza delivery guy with a long beard (the maze)
+    height: 1.2
+    tags: [pizza, delivery, beard, maze]
+    src: *blk
+    r6:
+      skin: "#CC8E69"
+      hair: {style: messy, color: "#4A2E1A"}
+      hat: {style: cap, color: "#C4281C", accent: "#F5CD30"}
+      beard: {style: long, color: "#4A2E1A", mustache: true}
+      default_expression: happy
+      outfit:
+        shirt: {style: polo, color: "#C4281C", accent: "#F2F3F3", detail: [{kind: name_tag, color: "#F2F3F3"}]}
+        pants: {style: jeans, color: "#2B3A67", shoes: "#2B2B2E", sole: "#F2F3F3"}
+  - <<: *char
+    name: gary
+    role: old man hiding in the maze since 1987
+    height: 1.15
+    tags: [old-man, maze, hermit, beard, eighties]
+    src: *blk
+    r6:
+      skin: "#EAB892"
+      hair: {style: long, color: "#BFBFBF"}
+      beard: {style: long, color: "#BFBFBF", mustache: true}
+      default_expression: shocked
+      outfit:
+        shirt: {style: torn, color: "#2BA8A0", detail: [{kind: stripes, color: "#E0457B", count: 2}]}
+        pants: {style: torn, color: "#5E3A87", shoes: "#F2F3F3", sole: "#C9C9C9"}
   - <<: *char
     name: mayor
+    role: mayor
+    height: 1.2
     tags: [mayor, authority, suit, top-hat]
-    src: {<<: *blocky, member: "Models/GLB format/character-q.glb"}
+    src: *blk
     r6:
       skin: "#FFCC99"
       hair: {style: balding, color: "#B8B8B8"}
@@ -85,10 +498,44 @@ characters:
       outfit:
         shirt: {style: suit, color: "#2E2E36", accent: "#B3121A", detail: [{kind: sash, color: "#E3B22E"}]}
         pants: {style: slacks, color: "#2E2E36", shoes: "#111114", sneakers: false, belt: false}
+  # ---------------------------------------------------------------- north pole
+  - <<: *char
+    name: santa
+    role: santa
+    height: 1.2
+    tags: [santa, christmas, north-pole, beard]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      hair: {style: short, color: "#F2F3F3"}
+      hat: {style: santa_hat, color: "#C4281C", accent: "#F4F4F4"}
+      beard: {style: full, color: "#F4F4F4"}
+      default_expression: happy
+      outfit:
+        shirt: {style: jacket, color: "#C4281C", accent: "#C4281C", detail: [{kind: fur_trim, color: "#F4F4F4"}]}
+        pants: {style: slacks, color: "#C4281C", shoes: "#111114", sneakers: false, shoe_height: 0.26, belt_color: "#111114"}
+  - <<: *char
+    name: mrsclaus
+    role: mrs claus
+    height: 1.15
+    tags: [mrs-claus, christmas, north-pole, glasses]
+    src: *blk
+    r6:
+      skin: "#FFCC99"
+      face_variant: f
+      hair: {style: bun, color: "#E6E6E6"}
+      glasses: {style: round, color: "#C9A227"}
+      default_expression: happy
+      outfit:
+        shirt: {style: dress, color: "#C4281C", detail: [{kind: fur_trim, color: "#F4F4F4"}, {kind: apron, color: "#F2F3F3"}]}
+        pants: {style: skirt, color: "#C4281C", shoes: "#111114", sole: "#111114", sneakers: false}
+  # ---------------------------------------------------------------- extras (our own)
   - <<: *char
     name: officer
+    role: police officer
+    height: 1.2
     tags: [police, cop, authority, uniform]
-    src: {<<: *blocky, member: "Models/GLB format/character-j.glb"}
+    src: *blk
     r6:
       skin: "#A0705A"
       hair: {style: short, color: "#16110E"}
@@ -99,8 +546,10 @@ characters:
         pants: {style: slacks, color: "#1B2A4A", shoes: "#111114", sneakers: false, belt_color: "#111114"}
   - <<: *char
     name: neighbor
+    role: neighbor
+    height: 1.15
     tags: [neighbor, old, elder, glasses, cardigan]
-    src: {<<: *blocky, member: "Models/GLB format/character-a.glb"}
+    src: *blk
     r6:
       skin: "#EAB892"
       hair: {style: balding, color: "#E6E6E6"}
@@ -111,8 +560,10 @@ characters:
         pants: {style: slacks, color: "#5B5F66", shoes: "#3A2A1E", sneakers: false}
   - <<: *char
     name: zombie
+    role: zombie
+    height: 1.15
     tags: [horror, monster, zombie]
-    src: {<<: *blocky, member: "Models/GLB format/character-l.glb"}
+    src: *blk
     r6:
       skin: "#7FB069"
       hair: {style: messy, color: "#2E3B22"}

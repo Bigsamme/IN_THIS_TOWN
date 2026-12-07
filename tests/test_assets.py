@@ -60,7 +60,7 @@ def test_character_contract():
         bm = m["bone_map"]
         for k in ("hips", "head", "arm_L", "arm_R", "leg_L", "leg_R"):
             assert k in bm, (m["name"], k, bm)
-        assert 1.4 <= m["height"] <= 2.0, (m["name"], m["height"])
+        assert 1.2 <= m["height"] <= 2.0, (m["name"], m["height"])
         assert m["face"] and "eyes" in m["face"] and "mouth" in m["face"], m["name"]
 
 

@@ -582,13 +582,17 @@ def brim(name, stud, mat, z, depth=0.62, width=1.0, tilt_deg=10, thick=0.06, yaw
 
 # how far each hair style sticks out from the head (gap + thickness), so hats can sit over it
 HAIR_OUTER = {"short": 0.155, "messy": 0.21, "spiky": 0.16, "long": 0.19, "ponytail": 0.16, "bun": 0.14,
-              "afro": 0.30, "side_part": 0.185, "balding": 0.15}
+              "afro": 0.30, "side_part": 0.185, "balding": 0.15, "buzz": 0.06, "bob": 0.19, "pigtails": 0.16,
+              "puffs": 0.16, "curly": 0.26}
+
+# hats that sit on top of full hair instead of squashing it into a thin band
+FULL_HAIR_HATS = {"top_hat", "headband", "bow", "headphones", "space_helmet", "hairnet"}
 
 
 CAP_LINE = lambda th: 0.89 - 0.24 * min(1.0, abs(th) / math.pi) ** 1.2  # noqa: E731  hat rim, above the brows
 
 
-def build_hair(style, stud, mat, prefix, under_hat=False):
+def build_hair(style, stud, mat, prefix, under_hat=False, hair_tie=None):
     """Separate 3D hair meshes. Hairline heights are fractions of head height (1 = top).
 
     under_hat: only the band of hair below the hat rim is built (thin), so the hat can hug the head.
@@ -664,6 +668,45 @@ def build_hair(style, stud, mat, prefix, under_hat=False):
     elif style == "balding":
         objs.append(shell(f"{prefix}_hair", stud, mat, lambda th: 0.62 if abs(th) > deg(60) else 1.2, gap=0.03,
                           thickness=0.12))
+    elif style == "buzz":  # close crop that follows the skull
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.82, 0.62, 0.30), gap=0.015, thickness=0.045))
+    elif style == "bob":  # chin-length with a soft fringe
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.84, 0.25, 0.12), gap=0.05, thickness=0.14,
+                          extend=lambda th: 0.0 if abs(th) < deg(58) else 0.30 * min(1, (abs(th) - deg(58)) / deg(30)),
+                          jag=lambda th: 0.02 * math.sin(th * 12) if abs(th) < deg(55) else 0.0))
+    elif style in ("pigtails", "puffs"):
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.86, 0.55, 0.30), gap=0.04, thickness=0.12,
+                          jag=lambda th: 0.02 * math.sin(th * 11) if abs(th) < deg(60) else 0.0))
+        tie = smooth_plastic(f"{prefix}_hairtie", srgb(hair_tie or "#E0457B"))
+        for side in (1, -1):
+            if style == "pigtails":  # hanging tails behind the ears
+                bm = bmesh.new()
+                bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.22 * stud)
+                bmesh.ops.scale(bm, vec=(0.85, 0.85, 1.9), verts=bm.verts)
+                bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(deg(-22 * side), 3, "Y"))
+                c = Vector((side * (HEAD_R + 0.24), 0.18, HEAD_BOTTOM + 0.50))
+                bmesh.ops.translate(bm, verts=bm.verts, vec=c * stud)
+                objs.append(_finish(_new_obj(f"{prefix}_pigtail_{'L' if side > 0 else 'R'}", bm), mat))
+                tz = HEAD_BOTTOM + 0.86
+            else:  # round puffs high on the head, built from small curls
+                c = Vector((side * (HEAD_R + 0.10), 0.12, HEAD_BOTTOM + HEAD_H * 0.92))
+                bm = bmesh.new()
+                for k in range(9):
+                    a_ = k * 2.4
+                    off = Vector((math.cos(a_) * 0.15, math.sin(a_) * 0.15, math.sin(k * 1.3) * 0.12)) if k else Vector()
+                    ret = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=(0.24 if k == 0 else 0.15) * stud)
+                    bmesh.ops.translate(bm, verts=ret["verts"], vec=(c + off) * stud)
+                objs.append(_finish(_new_obj(f"{prefix}_puff_{'L' if side > 0 else 'R'}", bm), mat))
+                tz = HEAD_BOTTOM + HEAD_H * 0.78
+            bm = bmesh.new()  # hair tie where the tail leaves the head
+            _cyl(bm, 0.12 * stud, -0.04 * stud, 0.04 * stud, segs=20)
+            bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(deg(90), 3, "Y"))
+            bmesh.ops.translate(bm, verts=bm.verts, vec=(side * (HEAD_R + 0.08) * stud, 0.14 * stud, tz * stud))
+            objs.append(_finish(_new_obj(f"{prefix}_hairtie_{'L' if side > 0 else 'R'}", bm), tie))
+    elif style == "curly":  # tight curls: base cap and a low cluster of small puffs
+        objs.append(shell(f"{prefix}_hairbase", stud, mat, front_back(0.88, 0.55, 0.26), gap=0.04, thickness=0.12))
+        objs.append(afro_puffs(f"{prefix}_hair", stud, mat, front_back(0.92, 0.55, 0.22), n=110, size=(0.70, 0.70, 0.50),
+                               puff=(0.13, 0.05), cz=0.80))
     else:
         log("unknown hair style", style)
     return objs
@@ -686,7 +729,7 @@ def hair_spikes(name, stud, mat, n=8, length=0.4, radius=0.14, spread=0.6, lean=
     return [_finish(_new_obj(name, bm), mat)]
 
 
-def build_hat(style, stud, mat, prefix, accent=None, clear=0.0):
+def build_hat(style, stud, mat, prefix, accent=None, clear=0.0, hat_color_hex=None):
     """`clear` = extra studs of radius so the hat sits over the hair instead of inside it."""
     objs = []
     deg = math.radians
@@ -758,9 +801,270 @@ def build_hat(style, stud, mat, prefix, accent=None, clear=0.0):
         bmesh.ops.scale(bm, vec=(1, 1, 0.62), verts=bm.verts)
         bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, (z0 + 0.62) * stud))
         objs.append(_finish(_new_obj(f"{prefix}_chefpuff", bm), mat))
+    elif style in ("santa_hat", "elf_hat"):
+        santa = style == "santa_hat"
+        trim = smooth_plastic(f"{prefix}_hattrim", accent or srgb("#F4F4F4" if santa else "#C4281C"),
+                              roughness=0.55 if santa else 0.3)
+        r0 = HEAD_R + (0.10 if santa else 0.07) + clear
+        z0 = HEAD_BOTTOM + 0.80 * HEAD_H
+        cone, tip = floppy_cone(f"{prefix}_{style}", stud, mat, r0, z0, height=1.55 if santa else 1.35,
+                                bend=(0.34, 0.42) if santa else (0.0, 0.30), droop=0.42 if santa else 0.10,
+                                power=0.75 if santa else 0.9)
+        objs.append(cone)
+        objs.append(shell(f"{prefix}_hattrim", stud, trim, lambda th: cap_line(th) - 0.02, gap=0.10 + clear,
+                          thickness=0.10 if santa else 0.07, upper=lambda th: cap_line(th) + (0.12 if santa else 0.08)))
+        bm = bmesh.new()  # pompom / bell on the tip
+        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=(0.20 if santa else 0.12) * stud)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=tip * stud)
+        ball = trim if santa else smooth_plastic(f"{prefix}_bell", srgb("#F2C14E"), roughness=0.2, spec=0.8)
+        objs.append(_finish(_new_obj(f"{prefix}_hattip", bm), ball))
+    elif style == "hood":  # raincoat hood: frames the face, hangs down the back
+        hl = lambda th: (0.93 - 0.85 * (abs(th) / deg(80)) ** 1.6) if abs(th) < deg(80) else 0.08 - 0.35 * min(1, (abs(th) - deg(80)) / deg(70))  # noqa: E731
+        objs.append(shell(f"{prefix}_hood", stud, mat, hl, gap=0.10 + clear, thickness=0.10, top_squash=0.92))
+    elif style == "space_helmet":  # clear glass bubble + collar ring; transparent, so not part of the eye check
+        glass = bpy.data.materials.new(f"{prefix}_helmetglass")
+        glass.use_nodes = True
+        p = _principled(glass.node_tree)
+        p.inputs["Base Color"].default_value = (0.85, 0.95, 1.0, 1)
+        p.inputs["Roughness"].default_value = 0.04
+        p.inputs["Alpha"].default_value = 0.16
+        if "Specular IOR Level" in p.inputs:
+            p.inputs["Specular IOR Level"].default_value = 1.0
+        for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+            if hasattr(glass, attr):
+                try:
+                    setattr(glass, attr, val)
+                except Exception:
+                    pass
+        if hasattr(glass, "use_backface_culling"):
+            glass.use_backface_culling = True
+        bm = bmesh.new()
+        zc = HEAD_BOTTOM + 0.62
+        bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=0.98 * stud)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, zc * stud))
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < (HEAD_BOTTOM + 0.12) * stud], context="VERTS")
+        ob = _finish(_new_obj(f"{prefix}_helmet", bm), glass)
+        ob["transparent"] = True
+        objs.append(ob)
+        bm = bmesh.new()
+        _cyl(bm, 0.84 * stud, (HEAD_BOTTOM + 0.02) * stud, (HEAD_BOTTOM + 0.22) * stud, segs=40)
+        collar = smooth_plastic(f"{prefix}_helmetcollar", accent or srgb("#A3A2A5"))
+        objs.append(_finish(_new_obj(f"{prefix}_helmetcollar", bm), collar, bevel_w=0.03, stud=stud))
+    elif style == "hairnet":
+        net = smooth_plastic(f"{prefix}_hairnet", srgb(hat_color_hex or "#EDEDED"), roughness=0.6)
+        _net_alpha(net)
+        objs.append(shell(f"{prefix}_hairnet", stud, net, lambda th: cap_line(th) - 0.03, gap=clear + 0.015, thickness=0.02,
+                          top_squash=0.95))
+        objs[-1]["transparent"] = True
+    elif style == "headband":
+        hl = lambda th: 0.86 - 0.30 * min(1, abs(th) / math.pi)  # noqa: E731
+        objs.append(shell(f"{prefix}_headband", stud, mat, hl, gap=clear + 0.01, thickness=0.06,
+                          upper=lambda th: hl(th) + 0.09))
+    elif style == "bow":
+        c = Vector((0.36, 0.06, HEAD_BOTTOM + HEAD_H + clear * 0.55 - 0.02))
+        bm = bmesh.new()
+        for side in (1, -1):
+            ret = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.2 * stud)
+            bmesh.ops.scale(bm, vec=(1.0, 0.45, 0.72), verts=ret["verts"])
+            bmesh.ops.rotate(bm, verts=ret["verts"], cent=(0, 0, 0), matrix=Matrix.Rotation(deg(18 * side), 3, "Y"))
+            bmesh.ops.translate(bm, verts=ret["verts"], vec=(c + Vector((side * 0.17, 0, 0))) * stud)
+        ret = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.08 * stud)
+        bmesh.ops.translate(bm, verts=ret["verts"], vec=c * stud)
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=c * stud, matrix=Matrix.Rotation(deg(-25), 3, "Y"))
+        objs.append(_finish(_new_obj(f"{prefix}_bow", bm), mat))
+    elif style == "headphones":
+        R = HEAD_R + clear + 0.10
+        zc = HEAD_BOTTOM + 0.50 * HEAD_H
+        Rz = HEAD_BOTTOM + HEAD_H + clear + 0.08 - zc
+        path = [Vector((math.sin(a) * R, 0.05, zc + math.cos(a) * Rz)) for a in
+                [deg(-92 + 184 * k / 30) for k in range(31)]]
+        objs.append(_finish(_new_obj(f"{prefix}_headband", tube(path, 0.055, stud)), mat))
+        cup = smooth_plastic(f"{prefix}_earcups", accent or srgb("#1B1B1F"))
+        for side in (1, -1):
+            bm = bmesh.new()
+            _cyl(bm, 0.25 * stud, 0, 0.16 * stud, segs=32)
+            bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(deg(90 * side), 3, "Y"))
+            bmesh.ops.translate(bm, verts=bm.verts, vec=(side * (HEAD_R + 0.02) * stud, 0.05 * stud, zc * stud))
+            objs.append(_finish(_new_obj(f"{prefix}_earcup_{'L' if side > 0 else 'R'}", bm), cup, bevel_w=0.04, stud=stud))
     else:
         log("unknown hat", style)
     return objs
+
+
+def _net_alpha(mat, scale=70.0, width=0.30):
+    """Hairnet look: a grid of thin strands, transparent between them."""
+    nt = mat.node_tree
+    p = _principled(nt)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    w1 = nt.nodes.new("ShaderNodeTexWave")
+    w1.wave_type = "BANDS"
+    w1.bands_direction = "DIAGONAL"
+    w1.inputs["Scale"].default_value = scale
+    nt.links.new(tc.outputs["Object"], w1.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeMath")
+    ramp.operation = "GREATER_THAN"
+    ramp.inputs[1].default_value = 1 - width
+    nt.links.new(w1.outputs["Fac"], ramp.inputs[0])
+    p.inputs["Alpha"].default_value = 0.0
+    mx = nt.nodes.new("ShaderNodeMath")
+    mx.operation = "MAXIMUM"
+    mx.inputs[1].default_value = 0.10
+    nt.links.new(ramp.outputs[0], mx.inputs[0])
+    nt.links.new(mx.outputs[0], p.inputs["Alpha"])
+    for attr, val in (("surface_render_method", "DITHERED"), ("blend_method", "HASHED")):
+        if hasattr(mat, attr):
+            try:
+                setattr(mat, attr, val)
+            except Exception:
+                pass
+
+
+def tube(path, radius, stud, segs=12):
+    """Round tube along a polyline (studs) -> bmesh in meters."""
+    bm = bmesh.new()
+    rings = []
+    for i, P in enumerate(path):
+        T = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        ref = Vector((0, 1, 0)) if abs(T.y) < 0.9 else Vector((1, 0, 0))
+        N = (ref - T * ref.dot(T)).normalized()
+        B = T.cross(N)
+        rings.append([bm.verts.new((P + (N * math.cos(2 * math.pi * k / segs) + B * math.sin(2 * math.pi * k / segs)) * radius) * stud)
+                      for k in range(segs)])
+    for a, b in zip(rings[:-1], rings[1:]):
+        for k in range(segs):
+            j = (k + 1) % segs
+            bm.faces.new([a[k], a[j], b[j], b[k]])
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bm.normal_update()
+    return bm
+
+
+def floppy_cone(name, stud, mat, r0, z0, height, bend=(0.0, 0.3), droop=0.0, power=0.8, segs=36, rings=22):
+    """Soft cone (santa / elf hat) along a bending spine; rings stay perpendicular to the spine. Returns (obj, tip)."""
+    def P(t):
+        return Vector((bend[0] * t * t, bend[1] * t * t, z0 + height * t - droop * t ** 3))
+    bm = bmesh.new()
+    rv = []
+    for k in range(rings + 1):
+        t = k / rings
+        c = P(t)
+        T = (P(min(1.0, t + 0.01)) - P(max(0.0, t - 0.01))).normalized()
+        ref = Vector((1, 0, 0))
+        N = (ref - T * ref.dot(T)).normalized()
+        B = T.cross(N)
+        r = max(r0 * (1 - t) ** power, 0.02)
+        rv.append([bm.verts.new((c + (N * math.cos(2 * math.pi * i / segs) + B * math.sin(2 * math.pi * i / segs)) * r) * stud)
+                   for i in range(segs)])
+    for a, b in zip(rv[:-1], rv[1:]):
+        for i in range(segs):
+            j = (i + 1) % segs
+            bm.faces.new([a[i], a[j], b[j], b[i]])
+    bm.faces.new(list(reversed(rv[0])))
+    bm.faces.new(rv[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _finish(_new_obj(name, bm), mat), P(1.0)
+
+
+def build_beard(style, stud, mat, prefix, mustache=False):
+    """Chunky beard under the mouth decal: follows the jaw up to the sideburns and hangs down in front of the torso.
+    The mouth area (decal) stays open so lip sync reads."""
+    if style in (None, "", "none"):
+        return []
+    deg = math.radians
+    if style == "mustache":
+        style, only_mustache = "short", True
+    else:
+        only_mustache = False
+    cfg = {"long": dict(D=1.25, W=40, B=0.10, A=100, pw=0.8), "full": dict(D=0.80, W=58, B=0.20, A=104, pw=0.45),
+           "short": dict(D=0.22, W=50, B=0.06, A=98, pw=0.6), "goatee": dict(D=0.30, W=22, B=0.06, A=26, pw=0.7)}.get(style)
+    if cfg is None:
+        log("unknown beard", style)
+        return []
+
+    def upper(th):  # top edge of the beard (height fraction): under the mouth at the front, sideburns at the sides
+        a = abs(th)
+        if style == "goatee":
+            return 0.11
+        if a < deg(36):
+            return 0.09
+        if a < deg(62):
+            return 0.09 + 0.49 * ((a - deg(36)) / deg(26)) ** 0.9
+        return 0.58
+
+    def head_r(v):
+        z = v * HEAD_H
+        if z > HEAD_H - HEAD_FILLET:
+            dz = z - (HEAD_H - HEAD_FILLET)
+            return HEAD_R - HEAD_FILLET + math.sqrt(max(HEAD_FILLET ** 2 - dz * dz, 0))
+        return HEAD_R
+
+    A, W, D, Bg = deg(cfg["A"]), deg(cfg["W"]), cfg["D"], cfg["B"]
+    ncol, nrow, gap = 40, 20, 0.04
+    bm = bmesh.new()
+    cols = []
+    for i in range(ncol + 1):
+        th = -A + 2 * A * i / ncol
+        a = abs(th)
+        drop = D * (max(0.0, math.cos(min(a / W, 1.0) * math.pi / 2)) ** cfg["pw"])
+        z_top = upper(th) * HEAD_H
+        z_bot = (0.05 * HEAD_H if a > deg(40) else 0.0) - drop
+        col = []
+        for k in range(nrow + 1):
+            z = z_top + (z_bot - z_top) * k / nrow
+            depth = min(1.0, (z_top - z) / 0.45)
+            r = (head_r(z / HEAD_H) if z > 0 else HEAD_R) + gap + Bg * depth * max(0.0, math.cos(min(a / deg(80), 1) * math.pi / 2))
+            if z < 0:  # stay in front of the torso when hanging below the head
+                r = max(r, 0.53 / max(math.cos(th), 0.2) if a < deg(60) else r)
+            col.append(bm.verts.new((math.sin(th) * r * stud, -math.cos(th) * r * stud, (HEAD_BOTTOM + z) * stud)))
+        cols.append(col)
+    for i in range(ncol):
+        for k in range(nrow):
+            bm.faces.new([cols[i][k], cols[i + 1][k], cols[i + 1][k + 1], cols[i][k + 1]])
+    bm.normal_update()
+    ob = _new_obj(f"{prefix}_beard", bm)
+    ob.data.materials.append(mat)
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    sol = ob.modifiers.new("Thickness", "SOLIDIFY")
+    sol.thickness = 0.10 * stud
+    sol.offset = 1.0
+    sol.use_even_offset = True
+    sol.use_rim = True
+    out = [ob]
+    if only_mustache:
+        bpy.data.objects.remove(ob)
+        out = []
+    if mustache or only_mustache or cfg is not None and style == "full":
+        bm = bmesh.new()
+        for side in (1, -1):
+            th = deg(13) * side
+            c = head_surface(th, 0.345, 1.0, offset=0.035)
+            ret = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0)
+            bmesh.ops.scale(bm, vec=(0.21, 0.09, 0.05), verts=ret["verts"])
+            bmesh.ops.rotate(bm, verts=ret["verts"], cent=(0, 0, 0), matrix=Matrix.Rotation(deg(-14 * side), 3, "Y"))
+            bmesh.ops.rotate(bm, verts=ret["verts"], cent=(0, 0, 0), matrix=Matrix.Rotation(th, 3, "Z"))
+            bmesh.ops.translate(bm, verts=ret["verts"], vec=c)
+        bmesh.ops.scale(bm, vec=(stud, stud, stud), verts=bm.verts)
+        out.append(_finish(_new_obj(f"{prefix}_mustache", bm), mat))
+    return out
+
+
+def build_ears(style, stud, mat, prefix):
+    """Pointed elf ears on the sides of the head (skin coloured)."""
+    if style != "elf":
+        return []
+    bm = bmesh.new()
+    for side in (1, -1):
+        ret = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.17, radius2=0.01, depth=0.55)
+        vs = ret["verts"]
+        bmesh.ops.scale(bm, vec=(1.0, 0.45, 1.0), verts=vs)
+        d = Vector((side * 0.80, 0.25, 0.55)).normalized()
+        rot = Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()
+        base = Vector((side * (HEAD_R - 0.02), 0.06, HEAD_BOTTOM + 0.55 * HEAD_H))
+        bmesh.ops.transform(bm, matrix=Matrix.Translation(base + d * 0.22) @ rot, verts=vs)
+    bmesh.ops.scale(bm, vec=(stud, stud, stud), verts=bm.verts)
+    return [_finish(_new_obj(f"{prefix}_ears", bm), mat)]
 
 
 def seamed_material(mat, panels=6, offset_deg=30.0, darken=0.72, width=0.035):
@@ -888,13 +1192,13 @@ def baseball_cap(prefix, stud, mat, clear, backwards=False, accent=None):
     return objs
 
 
-def afro_puffs(name, stud, mat, hairline, n=90, seed=7):
+def afro_puffs(name, stud, mat, hairline, n=90, seed=7, size=(0.80, 0.80, 0.66), puff=(0.20, 0.07), cz=0.78):
     """Curly afro made of overlapping round puffs on an ellipsoid around the head (segmented look)."""
     import random as _r
     rnd = _r.Random(seed)
     bm = bmesh.new()
-    cz = HEAD_BOTTOM + 0.78 * HEAD_H
-    ax, ay, az = 0.80, 0.80, 0.66
+    cz = HEAD_BOTTOM + cz * HEAD_H
+    ax, ay, az = size
     golden = math.pi * (3 - math.sqrt(5))
     for i in range(n * 2):
         zf = 1 - (i + 0.5) / (n * 2) * 2          # -1..1
@@ -905,7 +1209,7 @@ def afro_puffs(name, stud, mat, hairline, n=90, seed=7):
         hz = (p.z - HEAD_BOTTOM) / HEAD_H
         if hz < hairline(th):
             continue
-        rad = 0.20 + 0.07 * rnd.random()
+        rad = puff[0] + puff[1] * rnd.random()
         ret = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=9, radius=rad * stud)
         bmesh.ops.translate(bm, verts=ret["verts"], vec=p * stud)
     ob = _new_obj(name, bm)
@@ -1077,8 +1381,8 @@ def add_attachments(arm, stud, prefix):
 def build(arm, spec, stud, prefix, faces, outfits, old_height):
     """Replace whatever meshes hang on `arm` with an authentic R6 avatar described by `spec`.
 
-    spec keys: skin, body_colors{head,torso,arms,legs}, hair{style,color}, hat{style,color,accent},
-               glasses{style,color}, face_variant, default_expression
+    spec keys: skin, body_colors{head,torso,arms,legs}, hair{style,color,tie}, hat{style,color,accent},
+               glasses{style,color}, beard{style,color,mustache}, ears, face_variant, default_expression
     faces: {"eyes": png, "eyes_grid": [c,r], "mouth": png, "mouth_grid": [c,r]}
     outfits: {"shirt": png, "pants": png}
     """
@@ -1124,14 +1428,25 @@ def build(arm, spec, stud, prefix, faces, outfits, old_height):
     acc = []
     hair = spec.get("hair") or {}
     hat = spec.get("hat") or {}
-    under_hat = bool(hat.get("style")) and hat.get("style") not in ("top_hat",)
+    under_hat = bool(hat.get("style")) and hat.get("style") not in FULL_HAIR_HATS
+    m_hair = None
     if hair.get("style"):
         m_hair = smooth_plastic(f"{prefix}_hairmat", srgb(hair.get("color", "#5A3A22")), roughness=0.42, spec=0.45)
-        acc += [(o, "hair") for o in build_hair(hair["style"], stud, m_hair, prefix, under_hat=under_hat)]
+        acc += [(o, "hair") for o in build_hair(hair["style"], stud, m_hair, prefix, under_hat=under_hat,
+                                                hair_tie=hair.get("tie"))]
     if hat.get("style"):
         m_hat = smooth_plastic(f"{prefix}_hatmat", srgb(hat.get("color", "#C4281C")))
         clear = (0.07 if under_hat else HAIR_OUTER.get(hair.get("style"), 0.0)) if hair.get("style") else 0.0
-        acc += [(o, "hat") for o in build_hat(hat["style"], stud, m_hat, prefix, srgb(hat.get("accent")), clear=clear)]
+        kind = "helmet" if hat["style"] == "space_helmet" else "hat"
+        acc += [(o, kind) for o in build_hat(hat["style"], stud, m_hat, prefix, srgb(hat.get("accent")), clear=clear,
+                                             hat_color_hex=hat.get("color"))]
+    beard = spec.get("beard") or {}
+    if beard.get("style"):
+        m_beard = smooth_plastic(f"{prefix}_beardmat", srgb(beard.get("color", hair.get("color", "#5A3A22"))),
+                                 roughness=0.5, spec=0.4)
+        acc += [(o, "beard") for o in build_beard(beard["style"], stud, m_beard, prefix, mustache=beard.get("mustache", False))]
+    if spec.get("ears"):
+        acc += [(o, "ears") for o in build_ears(spec["ears"], stud, smooth_plastic(f"{prefix}_earsmat", c_head), prefix)]
     gl = spec.get("glasses") or {}
     if gl.get("style"):
         m_gl = smooth_plastic(f"{prefix}_glassesmat", srgb(gl.get("color", "#1B1B1F")), roughness=0.2, spec=0.6)
@@ -1141,7 +1456,7 @@ def build(arm, spec, stud, prefix, faces, outfits, old_height):
         parent_to_bone(o, arm, "head")
         o["accessory"] = kind
         if hasattr(o, "visible_shadow"):
-            o.visible_shadow = True
+            o.visible_shadow = not o.get("transparent", False)
         accessories.append({"object": o.name, "type": kind, "bone": "head"})
     attachments = add_attachments(arm, stud, prefix)
     face = {

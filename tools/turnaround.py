@@ -67,7 +67,8 @@ def inside(args):
     so.rotation_euler = (math.radians(38), 0, math.radians(-32))
     sc.collection.objects.link(so)
     # ground: clean light baseplate
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
+    span = len(cfg["cast"]) * 12.0
+    bpy.ops.mesh.primitive_plane_add(size=span + 300, location=(span / 2, 0, 0))  # every character stands on it
     ground = bpy.context.active_object
     gm = bpy.data.materials.new("Baseplate")
     p = gm.node_tree.nodes.get("Principled BSDF")
@@ -108,14 +109,15 @@ def inside(args):
     for name, c in chars:
         x = c.root.location.x
         h_body = c.manifest["height"]
+        h_frame = float(cfg.get("fixed_height") or h_body)  # lineup: same frame for all, so heights compare
         for label, yaw in [a for a in ANGLES if a[0] in cfg["views"]]:
             c.root.rotation_euler = (0, 0, math.radians(yaw))
             bpy.context.view_layer.update()
             fov = 30.0
-            dist = (h_body * 1.32) / (2 * math.tan(math.radians(fov) / 2))
-            tgt = Vector((x, 0, h_body * 0.54))
+            dist = (h_frame * 1.32) / (2 * math.tan(math.radians(fov) / 2))
+            tgt = Vector((x, 0, h_frame * 0.54))
             p = out / f"{name}_{label.replace('/', '-')}.png"
-            shoot(p, tgt, dist, fov, TILE_W, TILE_H, h_body * 0.62)
+            shoot(p, tgt, dist, fov, TILE_W, TILE_H, h_frame * 0.62)
             tiles.append(str(p))
         # face close-up: head centre is 4.5 studs up
         c.root.rotation_euler = (0, 0, math.radians(-14))
@@ -184,6 +186,39 @@ def compose(cast, tile_dir: Path, out: Path, expressions=False, views=None):
     return out
 
 
+def compose_grid(cast, tile_dir: Path, out: Path, cols=9, view="3-4", title="IN THIS TOWN - cast lineup"):
+    """One tile per character in a grid, labelled with name and role from the catalog."""
+    import yaml
+    from PIL import Image, ImageDraw, ImageFont
+    roles = {e["name"]: e.get("role", "") for e in
+             (yaml.safe_load((ROOT / "tools" / "asset_catalog.yaml").read_text()).get("characters") or [])}
+    font_p = ROOT / "assets" / "fonts" / "LuckiestGuy-Regular.ttf"
+    ok = font_p.exists()
+    font = ImageFont.truetype(str(font_p), 30) if ok else ImageFont.load_default()
+    small = ImageFont.truetype(str(font_p), 17) if ok else ImageFont.load_default()
+    tw, th = int(TILE_W * 0.5), int(TILE_H * 0.5)
+    pad, top, lab = 10, 60, 56
+    rows = (len(cast) + cols - 1) // cols
+    W = cols * (tw + pad) + pad
+    H = top + rows * (th + lab + pad) + pad
+    sheet = Image.new("RGB", (W, H), (24, 26, 32))
+    d = ImageDraw.Draw(sheet)
+    d.text((pad, 12), title, font=ImageFont.truetype(str(font_p), 40) if ok else font, fill=(255, 255, 255))
+    for i, name in enumerate(cast):
+        x = pad + (i % cols) * (tw + pad)
+        y = top + (i // cols) * (th + lab + pad)
+        p = tile_dir / f"{name}_{view}.png"
+        if p.exists():
+            sheet.paste(Image.open(p).convert("RGB").resize((tw, th), Image.LANCZOS), (x, y))
+        d.text((x + 4, y + th + 4), name.upper(), font=font, fill=(255, 214, 64))
+        role = roles.get(name, "")
+        while ok and len(role) > 3 and d.textlength(role, font=small) > tw - 6:
+            role = role[:-2].rstrip() + "…" if not role.endswith("…") else role[:-3].rstrip() + "…"
+        d.text((x + 4, y + th + 36), role, font=small, fill=(200, 205, 215))
+    sheet.save(out, quality=90)
+    return out
+
+
 def main(argv=None):
     if "--inside" in sys.argv:
         ap = argparse.ArgumentParser()
@@ -192,7 +227,7 @@ def main(argv=None):
         a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
         return inside(a)
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cast", nargs="+", default=["kid", "teen", "officer"])
+    ap.add_argument("--cast", nargs="+", default=["red", "mia", "officer"])
     ap.add_argument("--out", default=str(ROOT / "assets" / "turnaround_r6.jpg"))
     ap.add_argument("--pose", default=None, help="clip name to hold (e.g. idle)")
     ap.add_argument("--pose-frame", type=int, default=0)
@@ -200,7 +235,15 @@ def main(argv=None):
     ap.add_argument("--views", nargs="+", default=["front", "3/4", "side", "back", "face"],
                     help="subset of: front 3/4 side back face")
     ap.add_argument("--view", default=None, help="override view transform (e.g. Standard)")
+    ap.add_argument("--lineup", type=int, default=0, metavar="COLS",
+                    help="cast lineup grid: one 3/4 tile per character, same framing so heights compare")
+    ap.add_argument("--all", action="store_true", help="whole cast from the catalog")
     a = ap.parse_args(argv)
+    if a.all:
+        import yaml
+        a.cast = [e["name"] for e in yaml.safe_load((ROOT / "tools" / "asset_catalog.yaml").read_text())["characters"]]
+    if a.lineup:
+        a.views = ["3/4"]
     sys.path.insert(0, str(ROOT))
     from engine.config import find_blender, load_config
     cfg = load_config()
@@ -208,7 +251,7 @@ def main(argv=None):
     color = rcfg.get("color", rcfg)
     tile_dir = ROOT / "assets" / "_cache" / "turnaround"
     job = {"cast": a.cast, "out_dir": str(tile_dir), "pose": a.pose, "pose_frame": a.pose_frame,
-           "expressions": a.expressions, "views": a.views,
+           "expressions": a.expressions, "views": a.views, "fixed_height": 2.1 if a.lineup else None,
            "view_transform": a.view or color.get("view_transform", "AgX"),
            "look": "None" if a.view == "Standard" else color.get("look", "None")}
     blender = find_blender()
@@ -218,7 +261,10 @@ def main(argv=None):
     if r.returncode != 0 or "TURN_RESULT" not in r.stdout:
         print(r.stdout[-3000:], r.stderr[-3000:])
         return 1
-    out = compose(a.cast, tile_dir, Path(a.out), a.expressions, a.views)
+    if a.lineup:
+        out = compose_grid(a.cast, tile_dir, Path(a.out), cols=a.lineup)
+    else:
+        out = compose(a.cast, tile_dir, Path(a.out), a.expressions, a.views)
     print(out)
     return 0
 

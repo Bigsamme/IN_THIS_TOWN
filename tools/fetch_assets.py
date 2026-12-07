@@ -290,7 +290,9 @@ def build_job(entry: dict, kind: str) -> dict:
             r6 = {k: v for k, v in entry["r6"].items() if k != "outfit"}
             opts["r6"] = r6
             opts["outfits"] = make_outfits.build(name, entry["r6"].get("outfit", {}))
-            opts.setdefault("stud", (load_config().get("characters") or {}).get("stud_m", 1 / 3))
+            base = float((load_config().get("characters") or {}).get("stud_m", 1 / 3))
+            # roster height: 1.1 = default adult (5.1 studs = 1.70 m); kids 1.0, elves 0.85, tall adults 1.25
+            opts.setdefault("stud", base * float(entry.get("height", 1.1)) / 1.1)
         for v in opts.get("variants", []):
             if isinstance(v.get("hat"), dict):
                 v["hat"] = str(resolve_file(v["hat"]))
@@ -465,6 +467,9 @@ def write_index() -> dict:
     for sub in ("hdri", "fonts", "audio/music"):
         idx[sub] = sorted(p.name for p in (ASSETS / sub).glob("*.json"))
     idx["audio/sfx"] = sorted(str(p.relative_to(ASSETS / "audio" / "sfx")) for p in (ASSETS / "audio" / "sfx").rglob("*.json"))
+    cast = load_catalog().get("characters", [])
+    idx["character_aliases"] = {a: e["name"] for e in cast for a in e.get("aliases", [])}
+    idx["cast"] = {e["name"]: {"role": e.get("role"), "height": e.get("height", 1.1)} for e in cast}
     (ASSETS / "index.json").write_text(json.dumps(idx, indent=2))
     return idx
 

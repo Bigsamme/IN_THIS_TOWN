@@ -32,7 +32,8 @@ tests/     pytest suite
 
 - [x] Step 1 — environment, config, setup check
 - [x] Step 2 — automated asset bootstrap (`python tools/fetch_assets.py --bootstrap-starter-pack`, contact sheet: `python tools/asset_sheet.py`)
-- [x] R6 look upgrade — procedural authentic R6 cast (`tools/r6_avatar.py`), Roblox clothing templates (`tools/make_outfits.py`), turnaround sheet (`python tools/turnaround.py --cast kid teen officer`)
+- [x] R6 look upgrade — procedural authentic R6 cast (`tools/r6_avatar.py`), Roblox clothing templates (`tools/make_outfits.py`), turnaround sheet (`python tools/turnaround.py --cast red mia officer`)
+- [x] Full cast — 33-person roster from town-story-engine (names, roles, heights only) with our own R6 looks, plus officer/neighbor/zombie; beards, santa/elf hats, hood, space helmet, hairnet, headphones, bows, elf ears, new hair and outfit styles; lineup sheet `python tools/turnaround.py --all --lineup 9 --out assets/cast_lineup.jpg`
 - [ ] Step 3 — voice-first pipeline
 - [ ] Step 4 — director, animator, camera solver
 - [ ] Step 5 — QA contact sheets + composer

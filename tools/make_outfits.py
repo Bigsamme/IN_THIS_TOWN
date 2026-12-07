@@ -9,7 +9,7 @@ Transparent pixels show the body colour underneath (exactly like Roblox).
     python tools/make_outfits.py --name kid
 
 Outfit spec (asset_catalog.yaml -> characters[].r6.outfit):
-    shirt:  {color, style: tee|longsleeve|hoodie|jacket|suit|uniform|torn|tank, accent, detail: [...]}
+    shirt:  {color, style: tee|longsleeve|hoodie|jacket|suit|uniform|torn|tank|polo|sweater|cardigan|spacesuit|dress, accent, detail: [...]}
     pants:  {color, style: jeans|slacks|shorts|torn, shoes, belt}
 """
 from __future__ import annotations
@@ -44,6 +44,8 @@ SIDES = ("F", "L", "B", "R")  # wrap order around a limb, used for horizontal se
 def rgb(c, a=255):
     if isinstance(c, str):
         c = c.lstrip("#")
+        if len(c) == 3:
+            c = "".join(ch * 2 for ch in c)
         return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (a,)
     if max(c) <= 1.0:
         c = [round(v * 255) for v in c]
@@ -97,7 +99,7 @@ def draw_shirt(spec: dict, seed=1) -> Image.Image:
             continue
         fill(d, box, col)
     # sleeves: fraction of the arm covered from the top
-    sleeve = {"tee": 0.42, "torn": 0.36, "tank": 0.0, "uniform": 0.42}.get(style, 1.0)
+    sleeve = {"tee": 0.42, "torn": 0.36, "tank": 0.0, "uniform": 0.42, "polo": 0.42, "dress": 0.30}.get(style, 1.0)
     sleeve = spec.get("sleeve", sleeve)
     for limb in (LIMB_R, LIMB_L):
         if sleeve > 0:
@@ -115,7 +117,35 @@ def draw_shirt(spec: dict, seed=1) -> Image.Image:
     F = TORSO["F"]
     fx0, fy0, fx1, fy1 = F
     cx = (fx0 + fx1) // 2
-    if style in ("tee", "torn", "tank", "longsleeve"):
+    if style in ("sweater", "cardigan"):
+        band(d, F, 0.90, 1.0, dark)  # ribbed hem
+        for k in ("B", "L", "R"):
+            band(d, TORSO[k], 0.90, 1.0, dark)
+        d.chord([cx - 26, fy0 - 18, cx + 26, fy0 + 16], 0, 180, fill=dark)
+    if style == "cardigan":
+        d.polygon([(cx - 28, fy0), (cx, fy0 + 56), (cx + 28, fy0)], fill=rgb(spec.get("inner", "#F2F3F3")))
+        d.line([(cx, fy0 + 56), (cx, fy1)], fill=dark, width=3)
+        for y in range(fy0 + 66, fy1 - 8, 18):
+            d.ellipse([cx + 5, y - 4, cx + 13, y + 4], fill=acc)
+    if style == "polo":
+        d.polygon([(cx - 30, fy0), (cx - 4, fy0 + 20), (cx - 2, fy0)], fill=acc)
+        d.polygon([(cx + 30, fy0), (cx + 4, fy0 + 20), (cx + 2, fy0)], fill=acc)
+        d.rectangle([cx - 3, fy0 + 2, cx + 3, fy0 + 40], fill=dark)
+        for y in (fy0 + 18, fy0 + 32):
+            d.ellipse([cx - 3, y - 3, cx + 3, y + 3], fill=(240, 240, 240, 255))
+    if style == "spacesuit":
+        for k in ("F", "B", "L", "R"):
+            band(d, TORSO[k], 0.80, 0.86, acc)
+        d.rounded_rectangle([cx - 34, fy0 + 30, cx + 34, fy0 + 78], 6, fill=shade(col, 0.88), outline=acc, width=3)
+        for i, c2 in enumerate(((220, 60, 60, 255), (60, 160, 230, 255), (250, 200, 60, 255))):
+            d.ellipse([cx - 22 + i * 18, fy0 + 46, cx - 10 + i * 18, fy0 + 58], fill=c2)
+        for limb in (LIMB_R, LIMB_L):
+            for sd in SIDES:
+                band(d, limb[sd], 0.45, 0.52, acc)
+    if style == "dress":
+        band(d, F, 0.55, 1.0, shade(col, 0.95))
+        d.line([(fx0, fy0 + int((fy1 - fy0) * 0.55)), (fx1, fy0 + int((fy1 - fy0) * 0.55))], fill=dark, width=3)
+    if style in ("tee", "torn", "tank", "longsleeve", "dress"):
         # crew neck collar on front/back
         d.chord([cx - 26, fy0 - 18, cx + 26, fy0 + 16], 0, 180, fill=dark)
         d.chord([cx - 22, fy0 - 16, cx + 22, fy0 + 11], 0, 180, fill=(0, 0, 0, 0))
@@ -197,6 +227,49 @@ def draw_shirt(spec: dict, seed=1) -> Image.Image:
         elif kind == "sash":  # diagonal sash across the front (mayor)
             d.polygon([(fx0 + 6, fy0), (fx0 + 30, fy0), (fx1 - 4, fy1 - 24), (fx1 - 4, fy1)], fill=c2)
             d.line([(fx0 + 6, fy0), (fx1 - 4, fy1)], fill=shade(c2, 0.7), width=2)
+        elif kind == "stripes":  # horizontal stripes all around torso and sleeves
+            n = det.get("count", 4)
+            for k in ("F", "B", "L", "R"):
+                for i in range(n):
+                    y0f = 0.12 + i * (0.8 / n)
+                    band(d, TORSO[k], y0f, y0f + 0.4 / n, c2)
+        elif kind == "fur_trim":  # white trim: hem, centre line, cuffs (santa / mrs claus)
+            for k in ("F", "B", "L", "R"):
+                band(d, TORSO[k], 0.84, 1.0, c2)
+            d.rectangle([cx - 9, fy0, cx + 9, fy1], fill=c2)
+            for limb in (LIMB_R, LIMB_L):
+                for sd in SIDES:
+                    band(d, limb[sd], 0.86, 1.0, c2)
+        elif kind == "apron":
+            d.rounded_rectangle([fx0 + 22, fy0 + 34, fx1 - 22, fy1], 6, fill=c2)
+            d.line([(fx0 + 22, fy0 + 34), (cx - 20, fy0)], fill=c2, width=4)
+            d.line([(fx1 - 22, fy0 + 34), (cx + 20, fy0)], fill=c2, width=4)
+            d.rectangle([fx0 + 40, fy0 + 70, fx1 - 40, fy0 + 92], outline=shade(c2, 0.8), width=3)
+        elif kind == "stethoscope":
+            d.arc([cx - 30, fy0 - 26, cx + 30, fy0 + 44], 20, 160, fill=c2, width=4)
+            d.line([(cx + 14, fy0 + 40), (cx + 18, fy0 + 70)], fill=c2, width=4)
+            d.ellipse([cx + 10, fy0 + 66, cx + 26, fy0 + 82], fill=(200, 200, 210, 255), outline=c2, width=2)
+        elif kind == "pocket":
+            x = fx1 - 44 if det.get("side", "left") == "left" else fx0 + 14
+            d.rectangle([x, fy0 + 28, x + 30, fy0 + 56], outline=shade(col, 0.7), width=3)
+            if det.get("pens"):
+                for i, pc in enumerate(((40, 90, 200, 255), (200, 40, 40, 255))):
+                    d.rectangle([x + 6 + i * 8, fy0 + 18, x + 10 + i * 8, fy0 + 34], fill=pc)
+        elif kind == "strap":  # thin diagonal strap (camera / bag)
+            d.line([(fx0 + 8, fy0 + 2), (fx1 - 6, fy1 - 18)], fill=c2, width=det.get("width", 7))
+            B = TORSO["B"]
+            d.line([(B[0] + 6, B[3] - 18), (B[2] - 8, B[1] + 2)], fill=c2, width=det.get("width", 7))
+        elif kind == "tie":
+            d.polygon([(cx - 7, fy0 + 4), (cx + 7, fy0 + 4), (cx + 4, fy0 + 14), (cx - 4, fy0 + 14)], fill=c2)
+            d.polygon([(cx - 4, fy0 + 14), (cx + 4, fy0 + 14), (cx + 9, fy0 + 62), (cx, fy0 + 72), (cx - 9, fy0 + 62)], fill=c2)
+        elif kind == "name_tag":
+            d.rounded_rectangle([fx1 - 46, fy0 + 24, fx1 - 14, fy0 + 40], 3, fill=c2)
+        elif kind == "heart":
+            r = det.get("size", 14)
+            ey = fy0 + int((fy1 - fy0) * det.get("y", 0.42))
+            d.ellipse([cx - r, ey - r // 2, cx, ey + r // 2], fill=c2)
+            d.ellipse([cx, ey - r // 2, cx + r, ey + r // 2], fill=c2)
+            d.polygon([(cx - r, ey + 1), (cx + r, ey + 1), (cx, ey + r + 4)], fill=c2)
         elif kind == "plaid":
             step = det.get("step", 16)
             for key, box in [("t" + k, b) for k, b in TORSO.items()] + [("a", b) for limb in (LIMB_R, LIMB_L) for b in limb.values()]:
@@ -232,7 +305,19 @@ def draw_pants(spec: dict, seed=2) -> Image.Image:
         cx = (F[0] + F[2]) // 2
         by = F[1] + int((F[3] - F[1]) * (1 - hip + 0.03))
         d.rectangle([cx - 7, by - 5, cx + 7, by + 5], outline=(200, 190, 120, 255), width=2)
-    length = {"shorts": 0.45}.get(style, 1.0)
+    length = {"shorts": 0.45, "skirt": 0.42}.get(style, 1.0)
+    if style == "overalls":  # bib + straps on the torso
+        F = TORSO["F"]
+        cx = (F[0] + F[2]) // 2
+        d.rectangle([cx - 34, F[1] + 46, cx + 34, F[3]], fill=col)
+        d.rectangle([cx - 18, F[1] + 60, cx + 18, F[1] + 84], outline=dark, width=3)
+        for x in (cx - 30, cx + 22):
+            d.rectangle([x, F[1], x + 8, F[1] + 50], fill=col)
+            d.ellipse([x, F[1] + 44, x + 8, F[1] + 52], fill=(230, 200, 90, 255))
+        B = TORSO["B"]
+        bx = (B[0] + B[2]) // 2
+        d.line([(bx - 30, B[1]), (bx + 4, B[3] - 30)], fill=col, width=8)
+        d.line([(bx + 30, B[1]), (bx - 4, B[3] - 30)], fill=col, width=8)
     shoe_h = spec.get("shoe_height", 0.14)
     for limb in (LIMB_R, LIMB_L):
         fill(d, limb["U"], col)
@@ -243,6 +328,12 @@ def draw_pants(spec: dict, seed=2) -> Image.Image:
                 d.line([(x0 + 3, y0), (x0 + 3, y1)], fill=shade(col, 0.9), width=1)  # seam
             if length < 1.0:
                 band(d, limb[s], length - 0.05, length, dark)
+            if spec.get("socks"):
+                band(d, limb[s], 1 - shoe_h - 0.16, 1 - shoe_h, rgb(spec["socks"]))
+            if spec.get("coat"):  # long coat hem over the upper legs (lab coat, raincoat)
+                band(d, limb[s], 0, spec.get("coat_length", 0.45), rgb(spec["coat"]))
+            if spec.get("knee_pads"):
+                band(d, limb[s], 0.42, 0.56, rgb(spec["knee_pads"]))
             band(d, limb[s], 1 - shoe_h, 1.0, shoes)
             band(d, limb[s], 1 - 0.035, 1.0, sole)
         fill(d, limb["D"], sole)
