@@ -250,8 +250,11 @@ def run_prep(job: dict, timeout: int = 900) -> dict:
 
 def faces_paths() -> dict:
     meta = json.loads((ASSETS / "faces" / "faces.json").read_text())
-    return {"face_atlas": str(ASSETS / "faces" / meta["face_atlas"]), "face_atlas_grid": meta["face_grid"],
-            "mouth_atlas": str(ASSETS / "faces" / meta["mouth_atlas"]), "mouth_atlas_grid": meta["mouth_grid"]}
+    out = {"face_atlas": str(ASSETS / "faces" / meta["face_atlas"]), "face_atlas_grid": meta["face_grid"],
+           "mouth_atlas": str(ASSETS / "faces" / meta["mouth_atlas"]), "mouth_atlas_grid": meta["mouth_grid"]}
+    if meta.get("face_atlas_f"):
+        out["face_atlas_f"] = str(ASSETS / "faces" / meta["face_atlas_f"])
+    return out
 
 
 def build_job(entry: dict, kind: str) -> dict:
@@ -279,6 +282,15 @@ def build_job(entry: dict, kind: str) -> dict:
             opts.setdefault("preview_hdri", str(hd[0]))
     if kind == "character":
         opts.update(faces_paths())
+        if entry.get("r6"):
+            # authentic R6 avatar: procedural body + classic clothing templates; the Blocky
+            # source file only provides the 27 animation clips (re-homed onto R6 pivots)
+            sys.path.insert(0, str(ROOT / "tools"))
+            import make_outfits  # noqa: E402
+            r6 = {k: v for k, v in entry["r6"].items() if k != "outfit"}
+            opts["r6"] = r6
+            opts["outfits"] = make_outfits.build(name, entry["r6"].get("outfit", {}))
+            opts.setdefault("stud", (load_config().get("characters") or {}).get("stud_m", 1 / 3))
         for v in opts.get("variants", []):
             if isinstance(v.get("hat"), dict):
                 v["hat"] = str(resolve_file(v["hat"]))

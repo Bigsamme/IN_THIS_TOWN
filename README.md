@@ -32,6 +32,7 @@ tests/     pytest suite
 
 - [x] Step 1 — environment, config, setup check
 - [x] Step 2 — automated asset bootstrap (`python tools/fetch_assets.py --bootstrap-starter-pack`, contact sheet: `python tools/asset_sheet.py`)
+- [x] R6 look upgrade — procedural authentic R6 cast (`tools/r6_avatar.py`), Roblox clothing templates (`tools/make_outfits.py`), turnaround sheet (`python tools/turnaround.py --cast kid teen officer`)
 - [ ] Step 3 — voice-first pipeline
 - [ ] Step 4 — director, animator, camera solver
 - [ ] Step 5 — QA contact sheets + composer

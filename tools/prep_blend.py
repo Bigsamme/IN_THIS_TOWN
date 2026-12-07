@@ -19,6 +19,11 @@ job.json:
      "target_max_dim": 0.24,        # props: longest side instead of height
      "interior": true,              # sets: build cutaway collections
      "variants": [ {"name": "...", "tint": [r,g,b], "hue_shift": 0.1, "hat": "file.glb"} ],
+     "r6": {...},                   # characters: build an authentic R6 avatar (see r6_avatar.py);
+                                    # the input file then only supplies the animation clips
+     "outfits": {"shirt": png, "pants": png},   # classic Roblox clothing templates (make_outfits.py)
+     "stud": 0.3333,                # meters per stud for R6 avatars (5.1 studs -> 1.70 m)
+     "smooth_plastic": true,        # props/sets: retune materials towards Roblox SmoothPlastic
      "face_atlas": ".../assets/faces/face_atlas.png",
      "face_atlas_grid": [cols, rows],
      "mouth_atlas": ".../assets/faces/mouth_atlas.png",
@@ -44,6 +49,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import r6_avatar  # noqa: E402  (sibling module, runs inside Blender too)
 
 # ---------------------------------------------------------------------------- utils
 
@@ -1015,12 +1023,17 @@ def convert_node_rig(objs, top, scale_factor, ground_offset):
     sc.frame_set(0)
     bpy.context.view_layer.update()
     rest = {b: o.matrix_world.copy() for b, (o, _) in parts.items()}
+    rest_basis = {o.name: o.matrix_basis.copy() for o in anim_objs}
     # 2) Sample every action (world matrices of each part per frame).
+    #    Nodes a clip does not animate must sit at their rest transform; otherwise they keep the
+    #    previous clip's last pose (e.g. the root stayed lying down after "die").
     samples = {}
     for act in src_actions:
         f0, f1 = int(math.floor(act.frame_range[0])), int(math.ceil(act.frame_range[1]))
         for o in anim_objs:
-            _assign_action(o, act)
+            if not _assign_action(o, act):
+                o.animation_data.action = None
+                o.matrix_basis = rest_basis[o.name]
         frames = {}
         for f in range(f0, f1 + 1):
             sc.frame_set(f)
@@ -1186,12 +1199,51 @@ def clean_painted_face(head_obj, out_dir):
     return {"skin": [round(float(c), 4) for c in skin], "erased_px": int(erase.sum()), "region_px": [x0, y0, x1, y1]}
 
 
+def process_r6_character(job, arm):
+    """Authentic R6 avatar on the converted rig: procedural body, template clothes, head decal, 3D accessories."""
+    opts = job.get("options", {})
+    stud = float(opts.get("stud", 1 / 3))
+    arm.name = job["name"] + "_RIG"
+    faces = {"eyes": opts.get("face_atlas"), "eyes_f": opts.get("face_atlas_f"),
+             "eyes_grid": opts.get("face_atlas_grid", [3, 2]),
+             "mouth": opts.get("mouth_atlas"), "mouth_grid": opts.get("mouth_atlas_grid", [2, 2])}
+    old_h = float(opts.get("target_height", 1.7))
+    res = r6_avatar.build(arm, opts["r6"], stud, job["name"], faces, opts.get("outfits") or {}, old_h)
+    bpy.context.view_layer.update()
+    mapping = job.get("_bone_map") or map_bones(arm)
+    arm["bone_map"] = json.dumps(mapping)
+    arm["r6"] = True
+    arm.show_in_front = False
+    arm.hide_render = True
+    out = {
+        "armature": arm.name,
+        "meshes": res["meshes"],
+        "accessories": res["accessories"],
+        "attachments": res["attachments"],
+        "bone_map": mapping,
+        "bone_count": len(arm.data.bones),
+        "height": res["body_height"],
+        "actions": list_actions(),
+        "face": res["face"],
+        "rig_type": "r6",
+        "r6": {"stud": stud, "proportions_studs": res["proportions_studs"],
+               "root_motion_scale": res["root_motion_scale"], "spec": opts["r6"]},
+        "forward": "-Y",
+        "fps": bpy.context.scene.render.fps,
+    }
+    return out
+
+
 def process_character(job, objs):
     opts = job.get("options", {})
     arms = [o for o in objs if o.type == "ARMATURE"]
     face_clean = None
     if not arms and job.get("_converted_rig"):
         arms = [bpy.data.objects[job["_converted_rig"]]]
+    if opts.get("r6"):
+        if not arms:
+            raise RuntimeError("R6 build needs an armature with clips (converted Blocky rig)")
+        return process_r6_character(job, max(arms, key=lambda a: len(a.data.bones)))
     if opts.get("clean_face", True):
         head = next((o for o in bpy.context.scene.objects if o.type == "MESH" and re.sub(r"\.\d+$", "", o.name).lower() == "head"), None)
         log("face cleanup head object:", head.name if head else None)
@@ -1322,8 +1374,8 @@ def render_thumbnail(path, objs, kind, size=512):
     sc.render.resolution_percentage = 100
     sc.render.film_transparent = False
     try:
-        sc.view_settings.view_transform = "AgX"
-        sc.view_settings.look = "AgX - Punchy"
+        sc.view_settings.view_transform = "Standard"  # matches config render.color (Roblox sRGB look)
+        sc.view_settings.look = "None"
     except Exception:
         pass
     if hasattr(sc, "eevee"):
@@ -1555,6 +1607,11 @@ def run(job):
         "scale_factor": round(factor, 5),
         "sources": [os.path.basename(i["file"]) for i in job["inputs"]],
     }
+    if kind in ("prop", "set") and opts.get("smooth_plastic", True):
+        rough = 0.32 if kind == "prop" else 0.5
+        n = sum(r6_avatar.apply_smooth_plastic(m, roughness=rough, spec=0.5 if kind == "prop" else 0.4)
+                for m in bpy.data.materials if m.users)
+        manifest["smooth_plastic"] = {"materials": n, "roughness": rough}
     if kind == "set":
         manifest.update(process_set(job, objs))
     elif kind == "character":

@@ -36,8 +36,9 @@ render:
     samples: 128
     denoise: true
   color:
-    view_transform: "AgX"
-    look: "AgX - Punchy"
+    # Standard (not AgX/Filmic) keeps Roblox's flat, saturated sRGB colours; AgX greyed the R6 cast
+    view_transform: "Standard"
+    look: "None"
   qa_resolution_percentage: 35
 
 voice:
@@ -107,6 +108,14 @@ assets:
   allowed_licenses: ["CC0", "CC-BY-4.0", "CC-BY"]
   polyhaven_resolution: "1k"
   hdri_resolution: "2k"
+
+characters:
+  # Authentic Roblox R6 look (tools/r6_avatar.py). 1 stud = 1/3 m -> a 5.1-stud R6 stands 1.70 m,
+  # matching the existing sets' door/furniture scale.
+  stud_m: 0.3333333
+  style: r6                 # body: 2x2x1 torso, 1x2x1 limbs, r0.6 x 1.2 rounded-cylinder head
+  material: smooth_plastic  # Principled roughness 0.30, Specular IOR Level 0.5, 0.065-stud chamfers
+  face_interpolation: CONSTANT
 
 paths:
   episodes: "episodes"

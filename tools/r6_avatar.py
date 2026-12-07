@@ -1,0 +1,1008 @@
+"""Authentic Roblox R6 avatar builder (runs inside Blender, imported by prep_blend.py).
+
+Builds the classic six-part R6 body in exact stud proportions, re-homes an existing
+7-bone armature (root, spine, head, arm.L/R, leg.L/R, with its baked clips) onto
+R6 joint pivots, dresses the body with classic Shirt/Pants template textures,
+puts a crisp 2D face decal on the curved front of the cylinder head, adds separate
+3D accessory meshes (hair, hats, glasses) on the head bone, and applies a
+Roblox-like "SmoothPlastic" material everywhere.
+
+Units: everything is authored in studs and multiplied by `stud` (meters per stud).
+Orientation: character faces -Y, +X is the character's LEFT, Z up (same as before).
+
+R6 numbers (classic rig, studs):
+    Torso 2x2x1 centred at y=3 above the ground; legs 1x2x1 at x=+-0.5; arms 1x2x1 at x=+-1.5
+    Neck  C0 (0, 1, 0), C1 (0, -0.5, 0)        -> head centre 1.5 above torso centre
+    Shoulder C0 (+-1, 0.5, 0), C1 (-+0.5, 0.5, 0) -> arm pivot on the torso edge, 0.5 below the arm top
+    Hip   C0 (+-1, -1, 0), C1 (+-0.5, 1, 0)      -> leg pivot at the torso bottom, outer edge
+    Head  part 2x1x1 + "Head" SpecialMesh x1.25 -> visible rounded cylinder r 0.6, h 1.2: straight wall
+          +-0.3 around the centre, 0.3-stud fillets top and bottom. Visible height 5.1 studs.
+    Body parts are boxes with a 0.065-stud 45-degree chamfer (1 segment, hardened normals).
+    Attachments: Hat/Hair (0, 0.6, 0) head; FaceFront (0, 0, -0.6); Grip/Foot (0, -1, 0) in the limb.
+Numbers measured from a Studio R6 rig export (Motor6D/attachment values) and Roblox's own
+head/limb mesh bounds; no Roblox file is copied or bundled - the geometry is generated here.
+"""
+from __future__ import annotations
+
+import math
+import os
+
+import bpy
+import bmesh
+from mathutils import Matrix, Vector
+
+# ---------------------------------------------------------------------------- constants
+
+# template regions (x0, y0, x1, y1) on the 585x559 classic clothing template
+TPL_W, TPL_H = 585, 559
+TORSO = {"U": (231, 8, 359, 72), "F": (231, 74, 359, 202), "D": (231, 204, 359, 268),
+         "L": (361, 74, 425, 202), "R": (165, 74, 229, 202), "B": (427, 74, 555, 202)}
+LIMB_R = {"U": (217, 289, 281, 353), "F": (217, 355, 281, 483), "D": (217, 485, 281, 549),
+          "L": (151, 355, 215, 483), "B": (85, 355, 149, 483), "R": (19, 355, 83, 483)}
+LIMB_L = {"U": (308, 289, 372, 353), "F": (308, 355, 372, 483), "D": (308, 485, 372, 549),
+          "L": (374, 355, 438, 483), "B": (440, 355, 504, 483), "R": (506, 355, 570, 483)}
+
+HEAD_R = 0.60       # studs, visible head radius
+HEAD_H = 1.20       # studs, visible head height
+HEAD_FILLET = 0.30  # studs, rounding of the top/bottom rim
+HEAD_BOTTOM = 3.90  # studs above ground (head centre 4.5; tucks 0.1 into the torso top like Roblox)
+FACE_HALF_ANGLE = math.radians(78)  # the decal spans +-78 deg around the front
+
+# decal layout inside the face "square" (u across +-FACE_HALF_ANGLE, v across head height)
+EYES_RECT = (0.07, 0.42, 0.93, 0.86)   # u0, v0, u1, v1 of the eyes cell
+MOUTH_RECT = (0.26, 0.12, 0.74, 0.42)  # mouth cell
+
+
+def log(*a):
+    print("[r6_avatar]", *a, flush=True)
+
+
+def srgb(c):
+    """Catalog colours are sRGB ('#RRGGBB' or 0..1 / 0..255 lists) -> linear RGB for shaders."""
+    if c is None:
+        return None
+    if isinstance(c, str):
+        h = c.lstrip("#")
+        c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    else:
+        c = list(c)[:3]
+        if max(c) > 1.0:
+            c = [v / 255 for v in c]
+    return tuple((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
+
+
+# ---------------------------------------------------------------------------- materials
+
+def _principled(nt):
+    return next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+
+def smooth_plastic(name, color=(0.8, 0.8, 0.8), roughness=0.3, spec=0.5):
+    """Roblox SmoothPlastic: clean diffuse colour, soft broad highlight, no texture noise."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    p = _principled(mat.node_tree)
+    p.inputs["Base Color"].default_value = (*color[:3], 1.0)
+    p.inputs["Roughness"].default_value = roughness
+    if "Specular IOR Level" in p.inputs:
+        p.inputs["Specular IOR Level"].default_value = spec
+    elif "Specular" in p.inputs:
+        p.inputs["Specular"].default_value = spec
+    mat["smooth_plastic"] = True
+    return mat
+
+
+def apply_smooth_plastic(mat, roughness=0.32, spec=0.5, keep_roughness_above=None):
+    """Retune an imported material towards SmoothPlastic (props/sets)."""
+    if not mat or not mat.use_nodes:
+        return False
+    hit = False
+    for n in mat.node_tree.nodes:
+        if n.type != "BSDF_PRINCIPLED":
+            continue
+        r = n.inputs["Roughness"]
+        if not r.is_linked and (keep_roughness_above is None or r.default_value < keep_roughness_above):
+            r.default_value = roughness
+        key = "Specular IOR Level" if "Specular IOR Level" in n.inputs else "Specular"
+        if key in n.inputs and not n.inputs[key].is_linked:
+            n.inputs[key].default_value = spec
+        if "Metallic" in n.inputs and not n.inputs["Metallic"].is_linked and n.inputs["Metallic"].default_value > 0.5:
+            pass  # keep real metals (trophy, car rims)
+        hit = True
+    return hit
+
+
+def _load_image(path, colorspace="sRGB"):
+    img = bpy.data.images.load(path, check_existing=True)
+    try:
+        img.colorspace_settings.name = colorspace
+    except TypeError:
+        pass
+    return img
+
+
+def clothing_material(name, skin, shirt_png=None, pants_png=None):
+    """Body part material: skin colour with Shirt and Pants templates layered on top (alpha over)."""
+    mat = smooth_plastic(name, skin)
+    nt = mat.node_tree
+    p = _principled(nt)
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = "TemplateUV"
+    col = nt.nodes.new("ShaderNodeRGB")
+    col.name = "Skin"
+    col.outputs[0].default_value = (*skin[:3], 1.0)
+    cur = col.outputs[0]
+    # pants first, shirt on top (Roblox draws the shirt over the pants on the torso)
+    for label, png in (("Pants", pants_png), ("Shirt", shirt_png)):
+        if not png or not os.path.exists(png):
+            continue
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.name = label
+        tex.image = _load_image(png)
+        tex.interpolation = "Linear"
+        tex.extension = "EXTEND"
+        nt.links.new(uv.outputs["UV"], tex.inputs["Vector"])
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MIX"
+        nt.links.new(tex.outputs["Alpha"], mix.inputs["Factor"])
+        nt.links.new(cur, mix.inputs[6])
+        nt.links.new(tex.outputs["Color"], mix.inputs[7])
+        cur = mix.outputs[2]
+    nt.links.new(cur, p.inputs["Base Color"])
+    return mat
+
+
+def _rect_mask_uv(nt, uv_socket, rect, name):
+    """Map face-space UV into a 0..1 cell UV for `rect`, plus a 0/1 mask for 'inside rect'."""
+    u0, v0, u1, v1 = rect
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.name = name + "Rect"
+    mp.vector_type = "POINT"
+    mp.inputs["Scale"].default_value = (1 / (u1 - u0), 1 / (v1 - v0), 1)
+    mp.inputs["Location"].default_value = (-u0 / (u1 - u0), -v0 / (v1 - v0), 0)
+    nt.links.new(uv_socket, mp.inputs["Vector"])
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(mp.outputs[0], sep.inputs[0])
+    mask = None
+    for comp in ("X", "Y"):
+        for op, thr in (("GREATER_THAN", 0.0), ("LESS_THAN", 1.0)):
+            m = nt.nodes.new("ShaderNodeMath")
+            m.operation = op
+            m.inputs[1].default_value = thr
+            nt.links.new(sep.outputs[comp], m.inputs[0])
+            if mask is None:
+                mask = m.outputs[0]
+            else:
+                mul = nt.nodes.new("ShaderNodeMath")
+                mul.operation = "MULTIPLY"
+                nt.links.new(mask, mul.inputs[0])
+                nt.links.new(m.outputs[0], mul.inputs[1])
+                mask = mul.outputs[0]
+    return mp.outputs[0], mask
+
+
+def head_material(name, skin, eyes_png, eyes_grid, mouth_png, mouth_grid):
+    """Head: skin with two transparent decal layers (eyes+brows, mouth) on the curved front.
+
+    Each layer picks its atlas cell with a Mapping node ("EyesMapping" / "MouthMapping"):
+    Location = (col/cols, (rows-1-row)/rows). The animator keyframes that socket with CONSTANT
+    interpolation, so expressions and mouth shapes switch on exact frames.
+    """
+    mat = smooth_plastic(name, skin)
+    nt = mat.node_tree
+    p = _principled(nt)
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = "FaceUV"
+    base = nt.nodes.new("ShaderNodeRGB")
+    base.name = "Skin"
+    base.outputs[0].default_value = (*skin[:3], 1.0)
+    cur = base.outputs[0]
+    layers = {}
+    for label, png, grid, rect in (("Eyes", eyes_png, eyes_grid, EYES_RECT), ("Mouth", mouth_png, mouth_grid, MOUTH_RECT)):
+        if not png or not os.path.exists(png):
+            continue
+        cell_uv, mask = _rect_mask_uv(nt, uv.outputs["UV"], rect, label)
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.name = label + "Mapping"
+        mp.vector_type = "POINT"
+        mp.inputs["Scale"].default_value = (1 / grid[0], 1 / grid[1], 1)
+        nt.links.new(cell_uv, mp.inputs["Vector"])
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.name = label
+        tex.image = _load_image(png)
+        tex.interpolation = "Linear"
+        tex.extension = "CLIP"
+        nt.links.new(mp.outputs[0], tex.inputs["Vector"])
+        a = nt.nodes.new("ShaderNodeMath")
+        a.operation = "MULTIPLY"
+        nt.links.new(tex.outputs["Alpha"], a.inputs[0])
+        nt.links.new(mask, a.inputs[1])
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        nt.links.new(a.outputs[0], mix.inputs["Factor"])
+        nt.links.new(cur, mix.inputs[6])
+        nt.links.new(tex.outputs["Color"], mix.inputs[7])
+        cur = mix.outputs[2]
+        layers[label.lower()] = {"material": mat.name, "node": mp.name, "socket": "Location", "grid": list(grid)}
+        set_cell(mat, label + "Mapping", 0, grid)
+    nt.links.new(cur, p.inputs["Base Color"])
+    # ink stays crisp: less specular sheen over the decal than over skin
+    return mat, layers
+
+
+def set_cell(mat, node_name, index, grid, frame=None):
+    cols, rows = grid
+    col, row = index % cols, index // cols
+    mp = mat.node_tree.nodes[node_name]
+    sock = mp.inputs["Location"]
+    sock.default_value = (col / cols, (rows - 1 - row) / rows, 0)
+    if frame is not None:
+        sock.keyframe_insert("default_value", frame=frame)
+        constant_interpolation(mat.node_tree)
+
+
+def constant_interpolation(id_data):
+    ad = getattr(id_data, "animation_data", None)
+    if not ad or not ad.action:
+        return
+    for fc in iter_fcurves(ad.action):
+        for k in fc.keyframe_points:
+            k.interpolation = "CONSTANT"
+
+
+def iter_fcurves(action):
+    fcs = getattr(action, "fcurves", None)
+    if fcs is not None:
+        try:
+            for fc in fcs:
+                yield fc
+            return
+        except TypeError:
+            pass
+    for layer in getattr(action, "layers", []):
+        for strip in layer.strips:
+            for bag in strip.channelbags:
+                for fc in bag.fcurves:
+                    yield fc
+
+
+# ---------------------------------------------------------------------------- geometry
+
+def _new_obj(name, bm, coll=None):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    (coll or bpy.context.scene.collection).objects.link(ob)
+    return ob
+
+
+def box_part(name, size, center, template, stud, mat, bevel=0.065):
+    """A beveled box (studs) with every face UV-mapped to its classic template region."""
+    sx, sy, sz = (v * stud for v in size)
+    cx, cy, cz = (v * stud for v in center)
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("TemplateUV")
+    hx, hy, hz = sx / 2, sy / 2, sz / 2
+    # face key -> (normal axis corners in CCW order seen from outside, mapped to image TL,TR,BR,BL)
+    # character faces -Y; image left on a face = viewer's left when looking at that face from outside
+    P = lambda x, y, z: (cx + x, cy + y, cz + z)  # noqa: E731
+    faces = {
+        "F": [P(-hx, -hy, hz), P(hx, -hy, hz), P(hx, -hy, -hz), P(-hx, -hy, -hz)],   # TL TR BR BL
+        "B": [P(hx, hy, hz), P(-hx, hy, hz), P(-hx, hy, -hz), P(hx, hy, -hz)],
+        "L": [P(hx, -hy, hz), P(hx, hy, hz), P(hx, hy, -hz), P(hx, -hy, -hz)],       # +X side
+        "R": [P(-hx, hy, hz), P(-hx, -hy, hz), P(-hx, -hy, -hz), P(-hx, hy, -hz)],   # -X side
+        "U": [P(-hx, hy, hz), P(hx, hy, hz), P(hx, -hy, hz), P(-hx, -hy, hz)],       # image bottom = front
+        "D": [P(-hx, -hy, -hz), P(hx, -hy, -hz), P(hx, hy, -hz), P(-hx, hy, -hz)],   # image top = front
+    }
+    vcache = {}
+
+    def V(co):
+        k = tuple(round(c, 6) for c in co)
+        if k not in vcache:
+            vcache[k] = bm.verts.new(co)
+        return vcache[k]
+
+    for key, corners in faces.items():
+        x0, y0, x1, y1 = template[key]
+        # inset half a pixel so bilinear filtering never samples the neighbouring region
+        u0, u1 = (x0 + 0.5) / TPL_W, (x1 - 0.5) / TPL_W
+        v_top, v_bot = 1 - (y0 + 0.5) / TPL_H, 1 - (y1 - 0.5) / TPL_H
+        uvs = [(u0, v_top), (u1, v_top), (u1, v_bot), (u0, v_bot)]
+        vs = [V(c) for c in corners]
+        # outward winding: TL,TR,BR,BL seen from outside is clockwise -> reverse for CCW
+        f = bm.faces.new(list(reversed(vs)))
+        for loop, uv in zip(f.loops, list(reversed(uvs))):
+            loop[uvl].uv = uv
+    bm.normal_update()
+    ob = _new_obj(name, bm)
+    ob.data.materials.append(mat)
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    if bevel:
+        bv = ob.modifiers.new("Bevel", "BEVEL")
+        bv.width = bevel * stud
+        bv.segments = 1
+        bv.limit_method = "ANGLE"
+        bv.harden_normals = True
+    return ob
+
+
+def head_profile(n_fillet=7):
+    """(r, z) profile in studs from bottom centre to top centre of the classic head."""
+    R, H, f = HEAD_R, HEAD_H, HEAD_FILLET
+    pts = [(0.0, 0.0)]
+    for i in range(n_fillet + 1):  # bottom fillet
+        a = -math.pi / 2 + (math.pi / 2) * i / n_fillet
+        pts.append((R - f + f * math.cos(a), f + f * math.sin(a)))
+    for i in range(1, 4):  # straight side
+        pts.append((R, f + (H - 2 * f) * i / 4))
+    for i in range(n_fillet + 1):  # top fillet
+        a = (math.pi / 2) * i / n_fillet
+        pts.append((R - f + f * math.cos(a), H - f + f * math.sin(a)))
+    pts.append((0.0, H))
+    # dedupe consecutive
+    out = [pts[0]]
+    for p in pts[1:]:
+        if abs(p[0] - out[-1][0]) > 1e-6 or abs(p[1] - out[-1][1]) > 1e-6:
+            out.append(p)
+    return out
+
+
+def head_mesh(name, stud, mat, segments=48):
+    """Revolved rounded cylinder (the classic Roblox head) with a cylindrical FaceUV on the front."""
+    prof = head_profile()
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("FaceUV")
+    z0 = HEAD_BOTTOM
+    rings = []
+    for (r, z) in prof:
+        if r < 1e-6:
+            rings.append([bm.verts.new((0, 0, (z0 + z) * stud))])
+            continue
+        ring = []
+        for i in range(segments):
+            th = 2 * math.pi * i / segments  # th = 0 at the front (-Y)
+            ring.append(bm.verts.new((math.sin(th) * r * stud, -math.cos(th) * r * stud, (z0 + z) * stud)))
+        rings.append(ring)
+
+    def face_uv(v, center_th):
+        x, y, z = v.co
+        th = math.atan2(x, -y)
+        while th - center_th > math.pi:
+            th -= 2 * math.pi
+        while th - center_th < -math.pi:
+            th += 2 * math.pi
+        # character's right (-X) must appear on image left when seen from the front
+        u = 0.5 + th / (2 * FACE_HALF_ANGLE)
+        vv = (z / stud - z0) / HEAD_H
+        return (u, vv)
+
+    for a, b in zip(rings[:-1], rings[1:]):
+        for i in range(segments):
+            j = (i + 1) % segments
+            if len(a) == 1:
+                vs = [a[0], b[j], b[i]]
+            elif len(b) == 1:
+                vs = [a[i], a[j], b[0]]
+            else:
+                vs = [a[i], a[j], b[j], b[i]]
+            f = bm.faces.new(vs)
+            cth = 2 * math.pi * (i + 0.5) / segments
+            if cth > math.pi:
+                cth -= 2 * math.pi
+            for loop in f.loops:
+                loop[uvl].uv = face_uv(loop.vert, cth)
+    bm.normal_update()
+    # make normals point outward
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = _new_obj(name, bm)
+    ob.data.materials.append(mat)
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    return ob
+
+
+def head_surface(th, v, stud, offset=0.0):
+    """World point (meters, rest pose) on the head at angle th (0=front, +=character's left) and height fraction v."""
+    z = v * HEAD_H
+    R, f, H = HEAD_R, HEAD_FILLET, HEAD_H
+    if z < f:
+        dz = f - z
+        r = R - f + math.sqrt(max(f * f - dz * dz, 0))
+    elif z > H - f:
+        dz = z - (H - f)
+        r = R - f + math.sqrt(max(f * f - dz * dz, 0))
+    else:
+        r = R
+    r += offset
+    return Vector((math.sin(th) * r * stud, -math.cos(th) * r * stud, (HEAD_BOTTOM + z) * stud))
+
+
+# ---------------------------------------------------------------------------- accessories
+
+def shell(name, stud, mat, hairline, gap=0.06, thickness=0.10, segments=64, rows=28,
+          extend=None, top_squash=1.0, jag=None, upper=None):
+    """A shell hugging the head above `hairline(th)` (height fraction 0..1, may go < 0 to hang below).
+
+    `extend(th)` -> extra studs the shell drops straight down below the head (long hair).
+    `jag(th)` -> extra hairline offset for fringes/spikes.
+    """
+    prof = head_profile(n_fillet=10)
+    # arc-length parametrise the profile so rows are even
+    L = [0.0]
+    for a, b in zip(prof[:-1], prof[1:]):
+        L.append(L[-1] + math.dist(a, b))
+    tot = L[-1]
+
+    def at(s):
+        s = max(0.0, min(tot, s))
+        for i in range(len(L) - 1):
+            if L[i + 1] >= s:
+                t = (s - L[i]) / max(L[i + 1] - L[i], 1e-9)
+                (r0, z0), (r1, z1) = prof[i], prof[i + 1]
+                return r0 + (r1 - r0) * t, z0 + (z1 - z0) * t, (r1 - r0, z1 - z0)
+        return prof[-1][0], prof[-1][1], (-1, 0)
+
+    def s_of_z(zf):  # arc-length position of the height fraction on the side wall/fillets
+        target = zf * HEAD_H
+        best, bd = 0.0, 1e9
+        for k in range(400):
+            s = tot * k / 399
+            r, z, _ = at(s)
+            if r > 0.05 and abs(z - target) < bd and s < tot * 0.98:
+                bd, best = abs(z - target), s
+        return best
+
+    bm = bmesh.new()
+    grid = []
+    for i in range(segments):
+        th = 2 * math.pi * i / segments
+        thc = th if th <= math.pi else th - 2 * math.pi
+        hl = hairline(thc) + (jag(thc) if jag else 0.0)
+        ext = max(0.0, extend(thc)) if extend else 0.0
+        col = []
+        # hanging part below the head (straight down from the bottom of the hairline)
+        s_start = s_of_z(max(min(hl, 0.98), 0.02)) if hl > 0 else s_of_z(0.25)
+        s_end = max(s_start + 1e-3, s_of_z(min(upper(thc), 0.99))) if upper else tot
+        if hl <= 0 or ext > 0:
+            drop = ext if ext > 0 else (-hl * HEAD_H)
+            r, z, _ = at(s_start)
+            for k in range(6, 0, -1):
+                zz = z - drop * k / 6
+                col.append(Vector((math.sin(th) * (r + gap) * stud, -math.cos(th) * (r + gap) * stud,
+                                   (HEAD_BOTTOM + zz) * stud)))
+        for k in range(rows + 1):
+            s = s_start + (s_end - s_start) * k / rows
+            r, z, (dr, dz) = at(s)
+            n = Vector((dz, -dr)).normalized() if (dr or dz) else Vector((0, 1))
+            rr = r + n.x * gap
+            zz = HEAD_H - (HEAD_H - (z + n.y * gap)) * top_squash if z > HEAD_H * 0.5 else z + n.y * gap
+            col.append(Vector((math.sin(th) * rr * stud, -math.cos(th) * rr * stud, (HEAD_BOTTOM + zz) * stud)))
+        grid.append(col)
+    # equalise column lengths by resampling to the max length
+    m = max(len(c) for c in grid)
+
+    def resample(col, n):
+        if len(col) == n:
+            return col
+        out = []
+        for k in range(n):
+            t = k * (len(col) - 1) / (n - 1)
+            i = int(t)
+            f = t - i
+            out.append(col[i].lerp(col[min(i + 1, len(col) - 1)], f))
+        return out
+
+    grid = [resample(c, m) for c in grid]
+    verts = [[bm.verts.new(p) for p in col] for col in grid]
+    for i in range(segments):
+        j = (i + 1) % segments
+        for k in range(m - 1):
+            try:
+                bm.faces.new([verts[i][k], verts[j][k], verts[j][k + 1], verts[i][k + 1]])
+            except ValueError:
+                pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.normal_update()
+    ob = _new_obj(name, bm)
+    ob.data.materials.append(mat)
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    sol = ob.modifiers.new("Thickness", "SOLIDIFY")
+    sol.thickness = thickness * stud
+    sol.offset = 1.0
+    sol.use_even_offset = True
+    sol.use_rim = True
+    sol.use_quality_normals = True
+    return ob
+
+
+def _cyl(bm, r, z0, z1, segs=48, center=(0, 0), cap=True, r_top=None):
+    r_top = r if r_top is None else r_top
+    cx, cy = center
+    lo = [bm.verts.new((cx + math.sin(2 * math.pi * i / segs) * r, cy - math.cos(2 * math.pi * i / segs) * r, z0)) for i in range(segs)]
+    hi = [bm.verts.new((cx + math.sin(2 * math.pi * i / segs) * r_top, cy - math.cos(2 * math.pi * i / segs) * r_top, z1)) for i in range(segs)]
+    for i in range(segs):
+        j = (i + 1) % segs
+        bm.faces.new([lo[i], lo[j], hi[j], hi[i]])
+    if cap:
+        bm.faces.new(list(reversed(lo)))
+        bm.faces.new(hi)
+    return lo, hi
+
+
+def _finish(ob, mat, bevel_w=None, stud=1.0, smooth=True):
+    ob.data.materials.append(mat)
+    for poly in ob.data.polygons:
+        poly.use_smooth = smooth
+    if bevel_w:
+        bv = ob.modifiers.new("Bevel", "BEVEL")
+        bv.width = bevel_w * stud
+        bv.segments = 2
+        bv.limit_method = "ANGLE"
+        bv.harden_normals = True
+    return ob
+
+
+def brim(name, stud, mat, z, depth=0.62, width=1.0, tilt_deg=10, thick=0.06, yaw=0.0, segs=24, r_extra=0.0):
+    """Cap visor: half-ellipse in front of the head, tilted down."""
+    bm = bmesh.new()
+    R = HEAD_R + 0.07 + r_extra
+    pts = []
+    a0 = math.acos(min(1.0, width))  # where the brim edge meets the crown
+    for i in range(segs + 1):
+        a = a0 + (math.pi - 2 * a0) * i / segs  # across the front
+        x = math.cos(a) * R
+        y = -math.sin(a) * R - depth * max(0.0, (math.sin(a) - math.sin(a0)) / (1 - math.sin(a0) + 1e-6)) ** 0.7
+        pts.append((x, y))
+    for i in range(segs, -1, -1):  # inner edge follows the crown so the brim has no gap
+        a = a0 + (math.pi - 2 * a0) * i / segs
+        pts.append((math.cos(a) * (R - 0.04), -math.sin(a) * (R - 0.04)))
+    top = [bm.verts.new((x * stud, y * stud, z * stud)) for x, y in pts]
+    bm.faces.new(top)
+    bm.normal_update()
+    ob = _new_obj(name, bm)
+    sol = ob.modifiers.new("Thickness", "SOLIDIFY")
+    sol.thickness = thick * stud
+    sol.use_even_offset = True
+    ob.rotation_euler = (math.radians(-tilt_deg), 0, yaw)
+    ob.location = (0, 0, 0)
+    _finish(ob, mat, smooth=False)
+    # pivot the tilt around the brim's back edge
+    me = ob.data
+    pivot = Vector((0, -R * stud, z * stud))  # hinge on the crown's front edge so the visor stays attached
+    mtx = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(tilt_deg), 4, "X") @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Translation(-pivot)
+    me.transform(mtx)
+    ob.rotation_euler = (0, 0, 0)
+    return ob
+
+
+# how far each hair style sticks out from the head (gap + thickness), so hats can sit over it
+HAIR_OUTER = {"short": 0.155, "messy": 0.21, "spiky": 0.16, "long": 0.19, "ponytail": 0.16, "bun": 0.14,
+              "afro": 0.30, "side_part": 0.185, "balding": 0.15}
+
+
+CAP_LINE = lambda th: 0.89 - 0.24 * min(1.0, abs(th) / math.pi) ** 1.2  # noqa: E731  hat rim, above the brows
+
+
+def build_hair(style, stud, mat, prefix, under_hat=False):
+    """Separate 3D hair meshes. Hairline heights are fractions of head height (1 = top).
+
+    under_hat: only the band of hair below the hat rim is built (thin), so the hat can hug the head.
+    """
+    objs = []
+    deg = math.radians
+    if under_hat and style not in (None, "", "none", "bald", "afro"):
+        base = {"long": (0.86, 0.36, 0.0), "ponytail": (0.86, 0.55, 0.28), "balding": (1.2, 0.62, 0.62)}.get(style, (0.86, 0.58, 0.28))
+
+        def hl(th, b=base):
+            a = abs(th)
+            if a < deg(90):
+                return b[0] + (b[1] - b[0]) * (a / deg(90)) ** 1.4
+            return b[1] + (b[2] - b[1]) * min(1, (a - deg(90)) / deg(90))
+        ext = (lambda th: 0.0 if abs(th) < deg(62) else 0.9 * min(1, (abs(th) - deg(62)) / deg(40))) if style == "long" else None
+        objs.append(shell(f"{prefix}_hair", stud, mat, hl, gap=0.02, thickness=0.06, extend=ext,
+                          upper=lambda th: CAP_LINE(th) + 0.08))
+        return objs
+
+    def front_back(front, side, back, nape_width=1.0):
+        def f(th):
+            a = abs(th)
+            if a < deg(90):
+                t = a / deg(90)
+                return front + (side - front) * (t ** 1.4)
+            t = (a - deg(90)) / deg(90)
+            return side + (back - side) * min(1, t * nape_width)
+        return f
+
+    if style in (None, "", "none", "bald"):
+        return objs
+    if style == "short":
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.84, 0.62, 0.30), gap=0.035, thickness=0.12,
+                          jag=lambda th: 0.03 * math.sin(th * 9) if abs(th) < deg(70) else 0.0))
+    elif style == "messy":
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.86, 0.58, 0.26), gap=0.05, thickness=0.16,
+                          jag=lambda th: (0.07 * abs(math.sin(th * 7.0)) - 0.03) if abs(th) < deg(80) else 0.02 * math.sin(th * 5)))
+        objs += hair_spikes(f"{prefix}_tufts", stud, mat, n=7, length=0.28, radius=0.15, spread=0.55, lean=0.6)
+    elif style == "spiky":
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.82, 0.60, 0.30), gap=0.04, thickness=0.12))
+        objs += hair_spikes(f"{prefix}_spikes", stud, mat, n=9, length=0.45, radius=0.15, spread=0.62, lean=0.25)
+    elif style == "long":
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.86, 0.36, 0.0), gap=0.05, thickness=0.14,
+                          extend=lambda th: 0.0 if abs(th) < deg(62) else (0.9 * min(1, (abs(th) - deg(62)) / deg(40))),
+                          jag=lambda th: 0.025 * math.sin(th * 10) if abs(th) < deg(60) else 0.0))
+    elif style == "ponytail":
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.86, 0.55, 0.28), gap=0.04, thickness=0.12,
+                          jag=lambda th: 0.02 * math.sin(th * 11) if abs(th) < deg(60) else 0.0))
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=0.26 * stud)
+        bmesh.ops.scale(bm, vec=(0.85, 0.85, 1.9), verts=bm.verts)
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(deg(-28), 3, "X"))
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, (HEAD_R + 0.30) * stud, (HEAD_BOTTOM + 0.38) * stud))
+        objs.append(_finish(_new_obj(f"{prefix}_ponytail", bm), mat))
+        tie = smooth_plastic(f"{prefix}_hairtie", srgb("#E0457B"))
+        bm = bmesh.new()
+        _cyl(bm, 0.13 * stud, -0.05 * stud, 0.05 * stud, segs=24)
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(deg(62), 3, "X"))
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, (HEAD_R + 0.10) * stud, (HEAD_BOTTOM + 0.82) * stud))
+        objs.append(_finish(_new_obj(f"{prefix}_hairtie", bm), tie))
+    elif style == "bun":
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.84, 0.50, 0.30), gap=0.04, thickness=0.10))
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=0.30 * stud)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0.28 * stud, (HEAD_BOTTOM + HEAD_H + 0.12) * stud))
+        objs.append(_finish(_new_obj(f"{prefix}_bun", bm), mat))
+    elif style == "afro":  # big rounded volume that stays above the brows at the front
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.87, 0.50, 0.22), gap=0.10, thickness=0.30,
+                          jag=lambda th: 0.015 * math.sin(th * 14)))
+    elif style == "side_part":
+        objs.append(shell(f"{prefix}_hair", stud, mat, front_back(0.80, 0.58, 0.28), gap=0.045, thickness=0.14,
+                          jag=lambda th: (0.10 if th < -deg(10) else -0.02) * (1 - min(1, abs(th) / deg(80)))))
+    elif style == "balding":
+        objs.append(shell(f"{prefix}_hair", stud, mat, lambda th: 0.62 if abs(th) > deg(60) else 1.2, gap=0.03,
+                          thickness=0.12))
+    else:
+        log("unknown hair style", style)
+    return objs
+
+
+def hair_spikes(name, stud, mat, n=8, length=0.4, radius=0.14, spread=0.6, lean=0.3):
+    bm = bmesh.new()
+    for k in range(n):
+        th = (k / max(n - 1, 1) - 0.5) * 2 * math.radians(120)
+        v = 0.88 + 0.12 * math.cos(k * 1.7)
+        base = head_surface(th * spread * 1.4, v, 1.0, offset=0.02)  # in studs (stud=1)
+        nrm = Vector((base.x, base.y, (base.z - (HEAD_BOTTOM + HEAD_H * 0.45)) * 1.6)).normalized()
+        nrm = (nrm + Vector((0, lean * 0.6, 0.4))).normalized()
+        ret = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=radius, radius2=0.01, depth=length)
+        vs = ret["verts"]
+        rot = Vector((0, 0, 1)).rotation_difference(nrm).to_matrix().to_4x4()
+        mtx = Matrix.Translation(base + nrm * (length * 0.35)) @ rot
+        bmesh.ops.transform(bm, matrix=mtx, verts=vs)
+    bmesh.ops.scale(bm, vec=(stud, stud, stud), verts=bm.verts)
+    return [_finish(_new_obj(name, bm), mat)]
+
+
+def build_hat(style, stud, mat, prefix, accent=None, clear=0.0):
+    """`clear` = extra studs of radius so the hat sits over the hair instead of inside it."""
+    objs = []
+    deg = math.radians
+    cap_line = CAP_LINE
+    if style in (None, "", "none"):
+        return objs
+    top = HEAD_BOTTOM + HEAD_H
+    if style in ("cap", "cap_backwards"):
+        crown = shell(f"{prefix}_cap", stud, mat, cap_line, gap=0.06 + clear, thickness=0.07, top_squash=0.92)
+        objs.append(crown)
+        yaw = math.pi if style == "cap_backwards" else 0.0
+        objs.append(brim(f"{prefix}_capbrim", stud, mat, HEAD_BOTTOM + 0.89 * HEAD_H + 0.02, depth=0.48, width=0.80, tilt_deg=9,
+                         thick=0.08, yaw=yaw, r_extra=clear + 0.06))
+        bm = bmesh.new()  # button on top
+        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.07 * stud)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, (top + 0.10 + clear) * stud))
+        objs.append(_finish(_new_obj(f"{prefix}_capbutton", bm), mat))
+    elif style == "beanie":
+        objs.append(shell(f"{prefix}_beanie", stud, mat, cap_line, gap=0.07 + clear, thickness=0.10, top_squash=0.85))
+        cuff = smooth_plastic(f"{prefix}_beaniecuff", accent or srgb("#EEEEEE"))
+        objs.append(shell(f"{prefix}_beaniecuff", stud, cuff, lambda th: cap_line(th) - 0.02, gap=0.12 + clear, thickness=0.06))
+        objs[-1].modifiers["Thickness"].thickness = 0.08 * stud
+        # keep only a band: delete the cuff's upper rows by a boolean-free trick (scale z of top verts)
+        me = objs[-1].data
+        zmax = (HEAD_BOTTOM + 0.90 * HEAD_H) * stud
+        for v in me.vertices:
+            if v.co.z > zmax:
+                v.co.z = zmax
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.18 * stud)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, (top + 0.20 + clear) * stud))
+        objs.append(_finish(_new_obj(f"{prefix}_pompom", bm), cuff))
+    elif style == "police_cap":
+        bm = bmesh.new()
+        z0 = HEAD_BOTTOM + 0.87 * HEAD_H
+        _cyl(bm, (HEAD_R + 0.04 + clear) * stud, z0 * stud, (z0 + 0.20) * stud, r_top=(HEAD_R + 0.07 + clear) * stud)
+        objs.append(_finish(_new_obj(f"{prefix}_hatband", bm), mat, bevel_w=0.02, stud=stud))
+        bm = bmesh.new()
+        _cyl(bm, (HEAD_R + 0.07 + clear) * stud, (z0 + 0.20) * stud, (z0 + 0.42) * stud, r_top=(HEAD_R + 0.22 + clear) * stud)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0.04 * stud, 0))
+        objs.append(_finish(_new_obj(f"{prefix}_hatcrown", bm), mat, bevel_w=0.04, stud=stud))
+        visor = smooth_plastic(f"{prefix}_visor", srgb("#141418"), roughness=0.15, spec=0.7)
+        objs.append(brim(f"{prefix}_visor", stud, visor, z0 + 0.02, depth=0.40, width=0.95, tilt_deg=12, thick=0.05, r_extra=clear))
+        gold = smooth_plastic(f"{prefix}_badge", accent or srgb("#F2C14E"), roughness=0.25, spec=0.8)
+        bm = bmesh.new()
+        _cyl(bm, 0.12 * stud, 0, 0.04 * stud, segs=6)
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(deg(90), 3, "X"))
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, -(HEAD_R + 0.15 + clear) * stud, (z0 + 0.31) * stud))
+        objs.append(_finish(_new_obj(f"{prefix}_hatbadge", bm), gold))
+    elif style == "top_hat":
+        bm = bmesh.new()
+        z0 = HEAD_BOTTOM + 0.86 * HEAD_H + clear * 0.8
+        _cyl(bm, 0.95 * stud, z0 * stud, (z0 + 0.06) * stud, segs=48)
+        objs.append(_finish(_new_obj(f"{prefix}_hatbrim", bm), mat, bevel_w=0.02, stud=stud))
+        bm = bmesh.new()
+        _cyl(bm, 0.56 * stud, (z0 + 0.05) * stud, (z0 + 1.05) * stud, segs=48, r_top=0.60 * stud)
+        objs.append(_finish(_new_obj(f"{prefix}_hatcrown", bm), mat, bevel_w=0.03, stud=stud))
+        band = smooth_plastic(f"{prefix}_hatribbon", accent or srgb("#A3161A"))
+        bm = bmesh.new()
+        _cyl(bm, 0.575 * stud, (z0 + 0.08) * stud, (z0 + 0.26) * stud, segs=48, cap=False)
+        objs.append(_finish(_new_obj(f"{prefix}_hatband", bm), band))
+        objs[-1].modifiers.new("Thickness", "SOLIDIFY").thickness = 0.02 * stud
+    elif style == "hard_hat":
+        objs.append(shell(f"{prefix}_hardhat", stud, mat, cap_line, gap=0.10 + clear, thickness=0.06, top_squash=0.9))
+        bm = bmesh.new()
+        z0 = HEAD_BOTTOM + 0.80 * HEAD_H
+        _cyl(bm, (HEAD_R + 0.30) * stud, z0 * stud, (z0 + 0.05) * stud, segs=48)
+        objs.append(_finish(_new_obj(f"{prefix}_hardhatbrim", bm), mat))
+    elif style == "chef":
+        bm = bmesh.new()
+        z0 = HEAD_BOTTOM + 0.80 * HEAD_H
+        _cyl(bm, (HEAD_R + 0.06) * stud, z0 * stud, (z0 + 0.30) * stud)
+        objs.append(_finish(_new_obj(f"{prefix}_chefband", bm), mat))
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=0.78 * stud)
+        bmesh.ops.scale(bm, vec=(1, 1, 0.62), verts=bm.verts)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, (z0 + 0.62) * stud))
+        objs.append(_finish(_new_obj(f"{prefix}_chefpuff", bm), mat))
+    else:
+        log("unknown hat", style)
+    return objs
+
+
+def build_glasses(style, stud, mat, prefix):
+    """Thin 3D frames around the decal's eye positions; lenses left open so the eyes stay readable."""
+    if style in (None, "", "none"):
+        return []
+    ex0, ey0, ex1, ey1 = EYES_RECT
+    v_eye = ey0 + (ey1 - ey0) * 0.40  # eye centre height inside the eyes cell (make_faces: 60% from top)
+    objs = []
+    bm = bmesh.new()
+    lens_w, lens_h = (0.30, 0.24) if style != "round" else (0.27, 0.27)
+    for side, ucell in (("R", 0.30), ("L", 0.70)):
+        u = ex0 + (ex1 - ex0) * ucell
+        th = (u - 0.5) * 2 * FACE_HALF_ANGLE
+        c = head_surface(th, v_eye, 1.0, offset=0.07)
+        n = Vector((math.sin(th), -math.cos(th), 0))
+        t = Vector((math.cos(th), math.sin(th), 0))
+        ring_o, ring_i = [], []
+        N = 28
+        for k in range(N):
+            a = 2 * math.pi * k / N
+            if style == "round":
+                x, y = math.cos(a), math.sin(a)
+            else:  # rounded rectangle via superellipse
+                ca, sa = math.cos(a), math.sin(a)
+                x = math.copysign(abs(ca) ** 0.45, ca)
+                y = math.copysign(abs(sa) ** 0.45, sa)
+            po = c + t * (x * lens_w / 2) + Vector((0, 0, y * lens_h / 2))
+            pi = c + t * (x * (lens_w / 2 - 0.045)) + Vector((0, 0, y * (lens_h / 2 - 0.045)))
+            ring_o.append(bm.verts.new(po))
+            ring_i.append(bm.verts.new(pi))
+        for k in range(N):
+            j = (k + 1) % N
+            bm.faces.new([ring_o[k], ring_o[j], ring_i[j], ring_i[k]])
+    # bridge between the lenses and temples back to the ears
+    def bar(p0, p1, r=0.022):
+        d = p1 - p0
+        ret = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=r, radius2=r, depth=d.length)
+        rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=Matrix.Translation((p0 + p1) / 2) @ rot, verts=ret["verts"])
+
+    uR = ex0 + (ex1 - ex0) * 0.30
+    uL = ex0 + (ex1 - ex0) * 0.70
+    thR, thL = (uR - 0.5) * 2 * FACE_HALF_ANGLE, (uL - 0.5) * 2 * FACE_HALF_ANGLE
+    inner_R = head_surface(thR + math.radians(9), v_eye + 0.03, 1.0, offset=0.07)
+    inner_L = head_surface(thL - math.radians(9), v_eye + 0.03, 1.0, offset=0.07)
+    bar(inner_R, inner_L)
+    for th, sgn in ((thR, -1), (thL, 1)):
+        p0 = head_surface(th + sgn * math.radians(14), v_eye + 0.02, 1.0, offset=0.07)
+        p1 = head_surface(sgn * math.radians(100), v_eye + 0.02, 1.0, offset=0.05)
+        bar(p0, p1)
+    bmesh.ops.scale(bm, vec=(stud, stud, stud), verts=bm.verts)
+    ob = _new_obj(f"{prefix}_glasses", bm)
+    sol = ob.modifiers.new("Thickness", "SOLIDIFY")
+    sol.thickness = 0.03 * stud
+    objs.append(_finish(ob, mat))
+    return objs
+
+
+# ---------------------------------------------------------------------------- rig re-homing
+
+R6_BONES = {  # bone -> (head studs, tail studs)
+    "root":  ((0, 0, 0), (0, 0, 0.75)),
+    "spine": ((0, 0, 2.0), (0, 0, 4.0)),
+    "head":  ((0, 0, 4.0), (0, 0, 5.1)),
+    "arm.L": ((1.0, 0, 3.5), (1.0, 0, 1.6)),
+    "arm.R": ((-1.0, 0, 3.5), (-1.0, 0, 1.6)),
+    "leg.L": ((1.0, 0, 2.0), (1.0, 0, 0.1)),
+    "leg.R": ((-1.0, 0, 2.0), (-1.0, 0, 0.1)),
+}
+
+# Roblox attachment names (R6) -> (bone, studs in rest pose world space)
+ATTACHMENTS = {
+    "HatAttachment":        ("head",  (0, 0, HEAD_BOTTOM + HEAD_H)),
+    "HairAttachment":       ("head",  (0, 0, HEAD_BOTTOM + HEAD_H)),
+    "FaceFrontAttachment":  ("head",  (0, -HEAD_R, HEAD_BOTTOM + HEAD_H * 0.5)),
+    "FaceCenterAttachment": ("head",  (0, 0, HEAD_BOTTOM + HEAD_H * 0.5)),
+    "NeckAttachment":       ("spine", (0, 0, 4.0)),
+    "BodyFrontAttachment":  ("spine", (0, -0.5, 3.0)),
+    "BodyBackAttachment":   ("spine", (0, 0.5, 3.0)),
+    "WaistCenterAttachment": ("spine", (0, 0, 2.0)),
+    "LeftCollarAttachment": ("spine", (1.0, 0, 4.0)),
+    "RightCollarAttachment": ("spine", (-1.0, 0, 4.0)),
+    "LeftShoulderAttachment": ("arm.L", (1.5, 0, 4.0)),
+    "RightShoulderAttachment": ("arm.R", (-1.5, 0, 4.0)),
+    "LeftGripAttachment":   ("arm.L", (1.5, 0, 2.0)),
+    "RightGripAttachment":  ("arm.R", (-1.5, 0, 2.0)),
+    "LeftFootAttachment":   ("leg.L", (0.5, 0, 0.0)),
+    "RightFootAttachment":  ("leg.R", (-0.5, 0, 0.0)),
+}
+
+
+def rehome_armature(arm, stud, old_height):
+    """Move bone pivots to the R6 joints. Bone directions and roll are unchanged, so every baked
+    clip (local rotations) still plays exactly as authored; root translation keys are rescaled."""
+    bpy.context.view_layer.objects.active = arm
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for name, (h, t) in R6_BONES.items():
+        if name not in eb:
+            continue
+        e = eb[name]
+        roll = e.roll
+        e.head = Vector(h) * stud
+        e.tail = Vector(t) * stud
+        e.roll = roll
+    bpy.ops.object.mode_set(mode="OBJECT")
+    new_h = (HEAD_BOTTOM + HEAD_H) * stud
+    k = new_h / max(old_height, 1e-4)
+    for act in bpy.data.actions:
+        for fc in iter_fcurves(act):
+            if fc.data_path.endswith(".location"):
+                for kp in fc.keyframe_points:
+                    kp.co[1] *= k
+                    kp.handle_left[1] *= k
+                    kp.handle_right[1] *= k
+    return k
+
+
+def parent_to_bone(ob, arm, bone):
+    mw = ob.matrix_world.copy()
+    ob.parent = arm
+    ob.parent_type = "BONE"
+    ob.parent_bone = bone
+    bpy.context.view_layer.update()
+    ob.matrix_world = mw
+
+
+def add_attachments(arm, stud, prefix):
+    out = {}
+    for name, (bone, p) in ATTACHMENTS.items():
+        e = bpy.data.objects.new(f"{prefix}_{name}", None)
+        e.empty_display_type = "ARROWS"
+        e.empty_display_size = 0.08
+        bpy.context.scene.collection.objects.link(e)
+        e.location = Vector(p) * stud
+        bpy.context.view_layer.update()  # matrix_world must reflect the location before re-parenting
+        parent_to_bone(e, arm, bone)
+        e.hide_render = True
+        out[name] = {"object": e.name, "bone": bone, "rest_world": [round(c * stud, 4) for c in p]}
+    return out
+
+
+# ---------------------------------------------------------------------------- main entry
+
+def build(arm, spec, stud, prefix, faces, outfits, old_height):
+    """Replace whatever meshes hang on `arm` with an authentic R6 avatar described by `spec`.
+
+    spec keys: skin, body_colors{head,torso,arms,legs}, hair{style,color}, hat{style,color,accent},
+               glasses{style,color}, face_variant, default_expression
+    faces: {"eyes": png, "eyes_grid": [c,r], "mouth": png, "mouth_grid": [c,r]}
+    outfits: {"shirt": png, "pants": png}
+    """
+    # drop old meshes (Blocky parts) but keep the armature and its clips
+    for o in list(bpy.data.objects):
+        if o.type == "MESH":
+            bpy.data.objects.remove(o)
+    if arm.animation_data:
+        arm.animation_data.action = None
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    k = rehome_armature(arm, stud, old_height)
+    bpy.context.view_layer.update()
+
+    skin = srgb(spec.get("skin", "#EAB892"))
+    bc = {k: srgb(v) for k, v in (spec.get("body_colors") or {}).items()}
+    c_head = bc.get("head", skin)
+    c_torso = bc.get("torso", skin)
+    c_arms = bc.get("arms", skin)
+    c_legs = bc.get("legs", skin)
+    shirt, pants = outfits.get("shirt"), outfits.get("pants")
+    m_torso = clothing_material(f"{prefix}_torso", c_torso, shirt, pants)
+    m_arms = clothing_material(f"{prefix}_arms", c_arms, shirt, None)
+    m_legs = clothing_material(f"{prefix}_legs", c_legs, None, pants)
+    eyes_png = faces.get("eyes_f") if spec.get("face_variant") == "f" and faces.get("eyes_f") else faces.get("eyes")
+    m_head, layers = head_material(f"{prefix}_head", c_head, eyes_png, faces.get("eyes_grid", [3, 2]),
+                                   faces.get("mouth"), faces.get("mouth_grid", [2, 2]))
+
+    parts = {
+        "torso": (box_part(f"{prefix}_torso", (2, 1, 2), (0, 0, 3), TORSO, stud, m_torso), "spine"),
+        "arm.L": (box_part(f"{prefix}_arm_left", (1, 1, 2), (1.5, 0, 3), LIMB_L, stud, m_arms), "arm.L"),
+        "arm.R": (box_part(f"{prefix}_arm_right", (1, 1, 2), (-1.5, 0, 3), LIMB_R, stud, m_arms), "arm.R"),
+        "leg.L": (box_part(f"{prefix}_leg_left", (1, 1, 2), (0.5, 0, 1), LIMB_L, stud, m_legs), "leg.L"),
+        "leg.R": (box_part(f"{prefix}_leg_right", (1, 1, 2), (-0.5, 0, 1), LIMB_R, stud, m_legs), "leg.R"),
+        "head": (head_mesh(f"{prefix}_head", stud, m_head), "head"),
+    }
+    meshes = []
+    for key, (ob, bone) in parts.items():
+        parent_to_bone(ob, arm, bone)
+        ob["r6_part"] = key
+        meshes.append(ob)
+
+    acc = []
+    hair = spec.get("hair") or {}
+    hat = spec.get("hat") or {}
+    under_hat = bool(hat.get("style")) and hat.get("style") not in ("top_hat",)
+    if hair.get("style"):
+        m_hair = smooth_plastic(f"{prefix}_hairmat", srgb(hair.get("color", "#5A3A22")), roughness=0.42, spec=0.45)
+        acc += [(o, "hair") for o in build_hair(hair["style"], stud, m_hair, prefix, under_hat=under_hat)]
+    if hat.get("style"):
+        m_hat = smooth_plastic(f"{prefix}_hatmat", srgb(hat.get("color", "#C4281C")))
+        clear = (0.07 if under_hat else HAIR_OUTER.get(hair.get("style"), 0.0)) if hair.get("style") else 0.0
+        acc += [(o, "hat") for o in build_hat(hat["style"], stud, m_hat, prefix, srgb(hat.get("accent")), clear=clear)]
+    gl = spec.get("glasses") or {}
+    if gl.get("style"):
+        m_gl = smooth_plastic(f"{prefix}_glassesmat", srgb(gl.get("color", "#1B1B1F")), roughness=0.2, spec=0.6)
+        acc += [(o, "glasses") for o in build_glasses(gl["style"], stud, m_gl, prefix)]
+    accessories = []
+    for o, kind in acc:
+        parent_to_bone(o, arm, "head")
+        o["accessory"] = kind
+        if hasattr(o, "visible_shadow"):
+            o.visible_shadow = True
+        accessories.append({"object": o.name, "type": kind, "bone": "head"})
+    attachments = add_attachments(arm, stud, prefix)
+    face = {
+        "type": "head_decal",
+        "eyes": layers.get("eyes"),
+        "mouth": layers.get("mouth"),
+        "eyes_rect": list(EYES_RECT),
+        "mouth_rect": list(MOUTH_RECT),
+        "default_expression": spec.get("default_expression", "neutral"),
+        "variant": spec.get("face_variant", "m"),
+        "interpolation": "CONSTANT",
+    }
+    return {
+        "meshes": [o.name for o in meshes],
+        "accessories": accessories,
+        "attachments": attachments,
+        "face": face,
+        "stud": stud,
+        "root_motion_scale": round(k, 4),
+        "body_height": round((HEAD_BOTTOM + HEAD_H) * stud, 4),
+        "proportions_studs": {"torso": [2, 1, 2], "arm": [1, 1, 2], "leg": [1, 1, 2],
+                              "head": [HEAD_R * 2, HEAD_R * 2, HEAD_H]},
+    }

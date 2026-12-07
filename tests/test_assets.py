@@ -65,6 +65,26 @@ def test_character_contract():
 
 
 @library
+def test_r6_contract():
+    """Authentic R6: exact stud proportions, decal head, accessories on the Head bone, Roblox attachments."""
+    for m in manifests("characters"):
+        if m.get("rig_type") != "r6":
+            continue
+        r6 = m["r6"]
+        assert r6["proportions_studs"]["torso"] == [2, 1, 2], m["name"]
+        assert r6["proportions_studs"]["arm"] == [1, 1, 2] and r6["proportions_studs"]["leg"] == [1, 1, 2]
+        assert abs(m["height"] - 5.1 * r6["stud"]) < 1e-3, (m["name"], m["height"])
+        f = m["face"]
+        assert f["type"] == "head_decal" and f["interpolation"] == "CONSTANT"
+        assert f["eyes"]["node"] == "EyesMapping" and f["mouth"]["node"] == "MouthMapping"
+        assert all(a["bone"] == "head" for a in m["accessories"]), m["name"]
+        for k in ("HatAttachment", "HairAttachment", "FaceFrontAttachment", "RightGripAttachment", "LeftFootAttachment"):
+            assert k in m["attachments"], (m["name"], k)
+        assert m["textures"]["missing"] == []
+        assert any(a["name"] == "walk" for a in m["actions"]) and any(a["name"] == "idle" for a in m["actions"])
+
+
+@library
 def test_set_markers():
     for m in manifests("sets"):
         mk = m["markers"]
