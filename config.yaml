@@ -85,7 +85,8 @@ audio:
   loudness_lufs: -14
 
 captions:
-  font: "assets/fonts/Anton-Regular.ttf"
+  font: "assets/fonts/LuckiestGuy-Regular.ttf"
+  font_fallback: "assets/fonts/Anton-Regular.ttf"
   font_size: 96
   words_per_chunk: 4
   max_words_per_chunk: 5

@@ -31,7 +31,7 @@ tests/     pytest suite
 ## Status
 
 - [x] Step 1 — environment, config, setup check
-- [ ] Step 2 — automated asset bootstrap
+- [x] Step 2 — automated asset bootstrap (`python tools/fetch_assets.py --bootstrap-starter-pack`, contact sheet: `python tools/asset_sheet.py`)
 - [ ] Step 3 — voice-first pipeline
 - [ ] Step 4 — director, animator, camera solver
 - [ ] Step 5 — QA contact sheets + composer

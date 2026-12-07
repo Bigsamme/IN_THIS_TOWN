@@ -1,0 +1,327 @@
+# Starter-pack asset catalog. Every source is CC0 (or noted) and downloadable by script:
+# OpenGameArt static files, GitHub raw/codeload, Poly Haven API. No login/donation/signed links.
+#
+# src types:  url (+ member inside a zip) | github (repo/path) | polyhaven_model | polyhaven_hdri
+# Sets are assembled from kit pieces by `layout` (positions in meters after `scale`).
+
+x-oga: &oga "https://opengameart.org/sites/default/files/"
+
+sources:
+  blocky:   &blocky   {type: url, url: "https://opengameart.org/sites/default/files/kenney_blocky-characters_2.0.zip"}
+  suburban: &suburban {type: url, url: "https://opengameart.org/sites/default/files/kenney_city-kit-suburban_2.0.zip"}
+  roads:    &roads    {type: url, url: "https://opengameart.org/sites/default/files/kenney_city-kit-roads_2.2.zip"}
+  commercial: &commercial {type: url, url: "https://opengameart.org/sites/default/files/kenney_city-kit-commercial_2.1.zip"}
+  cars:     &cars     {type: url, url: "https://opengameart.org/sites/default/files/kenney_car-kit_3.1.zip"}
+  nature:   &nature   {type: url, url: "https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip"}
+  food:     &food     {type: url, url: "https://opengameart.org/sites/default/files/kenney_food-kit.zip"}
+  holiday:  &holiday  {type: url, url: "https://opengameart.org/sites/default/files/kenney_holiday-kit.zip"}
+  platformer: &platformer {type: url, url: "https://opengameart.org/sites/default/files/kenney_platformerKit_0.zip"}
+  survival: &survival {type: url, url: "https://opengameart.org/sites/default/files/kenney_survival-kit.zip"}
+  furniture_pack: &fpack {type: url, url: "https://opengameart.org/sites/default/files/kenney_furniturePack.zip"}
+  kaykit_furniture: &kfurn {type: url, url: "https://codeload.github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0/zip/refs/heads/main"}
+  kaykit_restaurant: &krest {type: url, url: "https://codeload.github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0/zip/refs/heads/main"}
+  kaykit_city: &kcity {type: url, url: "https://codeload.github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0/zip/refs/heads/main"}
+
+# ----------------------------------------------------------------------------- characters
+# Kenney Blocky Characters: R6-style rigid parts, converted to a 7-bone armature in prep.
+x-char: &char
+  license: CC0
+  author: Kenney
+  source: "Kenney Blocky Characters 2.0 (OpenGameArt)"
+  url: "https://opengameart.org/content/blocky-characters"
+  options: {target_height: 1.7, clean_face: true}
+
+characters:
+  - {<<: *char, name: kid,      tags: [protagonist, kid, freckles, purple-shirt],
+     src: {<<: *blocky, member: "Models/GLB format/character-e.glb"}}
+  - {<<: *char, name: friend,   tags: [friend, red-shirt],
+     src: {<<: *blocky, member: "Models/GLB format/character-b.glb"}}
+  - {<<: *char, name: mayor,    tags: [mayor, authority, suit],
+     src: {<<: *blocky, member: "Models/GLB format/character-q.glb"}}
+  - {<<: *char, name: officer,  tags: [police, authority, uniform],
+     src: {<<: *blocky, member: "Models/GLB format/character-j.glb"}}
+  - {<<: *char, name: neighbor, tags: [neighbor, old, elder, overalls],
+     src: {<<: *blocky, member: "Models/GLB format/character-a.glb"}}
+  - {<<: *char, name: teen,     tags: [teen, extra, teal-shirt],
+     src: {<<: *blocky, member: "Models/GLB format/character-f.glb"}}
+  - {<<: *char, name: zombie,   tags: [horror, monster, zombie],
+     src: {<<: *blocky, member: "Models/GLB format/character-l.glb"}}
+
+# ----------------------------------------------------------------------------- props
+x-kprop: &kprop {license: CC0, author: Kenney}
+props:
+  - {<<: *kprop, name: pizza, aliases: [pizza_slice], source: "Kenney Food Kit", options: {target_max_dim: 0.36},
+     src: {<<: *food, member: "Models/GLB format/pizza.glb"}}
+  - {<<: *kprop, name: pizza_box, source: "Kenney Food Kit", options: {target_max_dim: 0.4},
+     src: {<<: *food, member: "Models/GLB format/pizza-box.glb"}}
+  - {<<: *kprop, name: burger, aliases: [hamburger], source: "Kenney Food Kit", options: {target_max_dim: 0.13},
+     src: {<<: *food, member: "Models/GLB format/burger.glb"}}
+  - {<<: *kprop, name: donut, aliases: [doughnut], source: "Kenney Food Kit", options: {target_max_dim: 0.11},
+     src: {<<: *food, member: "Models/GLB format/donut-sprinkles.glb"}}
+  - {<<: *kprop, name: coffee_cup, aliases: [coffee, cup], source: "Kenney Food Kit", options: {target_height: 0.13},
+     src: {<<: *food, member: "Models/GLB format/cup-coffee.glb"}}
+  - {<<: *kprop, name: soda_can, aliases: [soda, can], source: "Kenney Food Kit", options: {target_height: 0.12},
+     src: {<<: *food, member: "Models/GLB format/can.glb"}}
+  - {<<: *kprop, name: birthday_cake, aliases: [cake], source: "Kenney Food Kit", options: {target_max_dim: 0.3},
+     src: {<<: *food, member: "Models/GLB format/cake-birthday.glb"}}
+  - {<<: *kprop, name: paper_bag, aliases: [bag, grocery_bag], source: "Kenney Food Kit", options: {target_height: 0.35},
+     src: {<<: *food, member: "Models/GLB format/bag.glb"}}
+  - {<<: *kprop, name: police_car, aliases: [cop_car], source: "Kenney Car Kit", tags: [vehicle], options: {target_max_dim: 4.4},
+     src: {<<: *cars, member: "Models/GLB format/police.glb"}}
+  - {<<: *kprop, name: taxi, aliases: [cab], source: "Kenney Car Kit", tags: [vehicle], options: {target_max_dim: 4.2},
+     src: {<<: *cars, member: "Models/GLB format/taxi.glb"}}
+  - {<<: *kprop, name: gift_box, aliases: [present, gift], source: "Kenney Holiday Kit", options: {target_max_dim: 0.3},
+     src: {<<: *holiday, member: "Models/GLB format/present-a-cube.glb"}}
+  - {<<: *kprop, name: key, source: "Kenney Platformer Kit", options: {target_max_dim: 0.12},
+     src: {<<: *platformer, member: "Models/GLTF format/key.glb"}}
+  - {<<: *kprop, name: heart, source: "Kenney Platformer Kit", options: {target_max_dim: 0.3},
+     src: {<<: *platformer, member: "Models/GLTF format/heart.glb"}}
+  - {<<: *kprop, name: treasure_chest, aliases: [chest], source: "Kenney Survival Kit", options: {target_max_dim: 0.8},
+     src: {<<: *survival, member: "Models/GLB format/chest.glb"}}
+  - {<<: *kprop, name: signpost, aliases: [sign], source: "Kenney Survival Kit", options: {target_height: 1.8},
+     src: {<<: *survival, member: "Models/GLB format/signpost-single.glb"}}
+  - {<<: *kprop, name: books, aliases: [book], source: "Kenney Furniture Kit", options: {target_max_dim: 0.3},
+     src: {<<: *fpack, member: "Models/books.obj"}}
+  - {name: trophy, license: CC0, author: "OpenGameArt contributor", source: "OpenGameArt: trophy_5", url: "https://opengameart.org/content/trophy-0",
+     options: {target_height: 0.4}, flat_color: [0.95, 0.72, 0.15],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/trophy_5.blend"}}
+  - {name: basketball, aliases: [ball], license: CC0, author: "OpenGameArt contributor", source: "OpenGameArt: basketball", url: "https://opengameart.org/content/basketball",
+     options: {target_max_dim: 0.24}, flat_color: [0.92, 0.42, 0.10],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/basketball_blend.zip", member: "Basketball/basketball.blend"}}
+  - {name: crown, license: CC0, author: "OpenGameArt contributor", source: "OpenGameArt: low poly crown", url: "https://opengameart.org/content/low-poly-crown",
+     options: {target_max_dim: 0.22}, flat_color: [1.0, 0.78, 0.12],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/lowPolyCrown.zip", member: "lowPolyCrown/crown.fbx"}}
+  - {name: flashlight, aliases: [torch], license: CC0, author: "OpenGameArt contributor", source: "OpenGameArt: flashlight", url: "https://opengameart.org/content/flashlight",
+     options: {target_max_dim: 0.22}, flat_color: [0.15, 0.15, 0.18],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/flashlight.zip", member: "flashli.obj"}}
+  - {name: mouse, aliases: [rat, mice], license: CC0, author: "OpenGameArt contributor", source: "OpenGameArt: Rat Pack", url: "https://opengameart.org/content/rat-pack",
+     options: {target_max_dim: 0.22}, only: "^Rat1$",
+     src: {type: url, url: "https://opengameart.org/sites/default/files/Rat-Pack-All-Files.zip", member: "rat.blend"}}
+  - {name: money_stack, aliases: [money, cash, dollar], license: CC0, author: "OpenGameArt contributor", source: "OpenGameArt: dollar", url: "https://opengameart.org/content/dollar",
+     options: {target_max_dim: 0.16},
+     src: {type: url, url: "https://opengameart.org/sites/default/files/dollarBlender.zip", member: "dollar.blend"}}
+  - {name: camera, aliases: [dslr, photo_camera], license: CC0, author: "OpenGameArt contributor", source: "OpenGameArt: DSLR", url: "https://opengameart.org/content/dslr-camera",
+     options: {target_max_dim: 0.14},
+     src: {type: url, url: "https://opengameart.org/sites/default/files/DSLR.blend"}}
+
+# ----------------------------------------------------------------------------- sets
+sets:
+  - name: suburban_street
+    license: CC0
+    author: Kenney
+    source: "Kenney City Kit Suburban 2.0 + Roads 2.2 + Car Kit 3.1 + Nature Kit 2.1 (OpenGameArt)"
+    tags: [exterior, street, suburb, houses, day]
+    options: {interior: false, loc_spacing: 1.5, max_locs: 16}
+    palette:
+      grass:  {src: {<<: *nature, member: "Models/GLTF format/ground_grass.glb"}, scale: 7.5, role: ground}
+      road:   {src: {<<: *roads, member: "Models/GLB format/road-straight.glb"}, scale: 7.5, role: road}
+      lamp:   {src: {<<: *roads, member: "Models/GLB format/light-square.glb"}, scale: 7.5, role: lamp}
+      tree_l: {src: {<<: *suburban, member: "Models/GLB format/tree-large.glb"}, scale: 7.5, role: tree}
+      tree_s: {src: {<<: *suburban, member: "Models/GLB format/tree-small.glb"}, scale: 7.5, role: tree}
+      bush:   {src: {<<: *nature, member: "Models/GLTF format/plant_bushLarge.glb"}, scale: 4.0}
+      planter: {src: {<<: *suburban, member: "Models/GLB format/planter.glb"}, scale: 4.0}
+      house_a: {src: {<<: *suburban, member: "Models/GLB format/building-type-a.glb"}, scale: 7.5, role: building}
+      house_c: {src: {<<: *suburban, member: "Models/GLB format/building-type-c.glb"}, scale: 7.5, role: building}
+      house_e: {src: {<<: *suburban, member: "Models/GLB format/building-type-e.glb"}, scale: 7.5, role: building}
+      house_l: {src: {<<: *suburban, member: "Models/GLB format/building-type-l.glb"}, scale: 7.5, role: building}
+      house_h: {src: {<<: *suburban, member: "Models/GLB format/building-type-h.glb"}, scale: 7.5, role: building}
+      house_i: {src: {<<: *suburban, member: "Models/GLB format/building-type-i.glb"}, scale: 7.5, role: building}
+      house_p: {src: {<<: *suburban, member: "Models/GLB format/building-type-p.glb"}, scale: 7.5, role: building}
+      house_r: {src: {<<: *suburban, member: "Models/GLB format/building-type-r.glb"}, scale: 7.5, role: building}
+      sedan:  {src: {<<: *cars, member: "Models/GLB format/sedan.glb"}, scale: 1.35, role: car}
+      suv:    {src: {<<: *cars, member: "Models/GLB format/suv.glb"}, scale: 1.35, role: car}
+    layout:
+      - {src: grass, at: [-22.5, -22.5, -0.03], grid: [7, 7], step: [7.5, 7.5], name: grass}
+      - {src: road, at: [-22.5, 0, 0], repeat: 7, step: [7.5, 0, 0], name: road}
+      # Kenney fronts face +Y: north row rotated 180 to face the street
+      - {src: house_a, at: [-18, 11.5, 0], rot: 180, name: house_n1}
+      - {src: house_c, at: [-6, 11.5, 0], rot: 180, name: house_n2}
+      - {src: house_e, at: [6, 11.5, 0], rot: 180, name: house_n3}
+      - {src: house_l, at: [18, 11.5, 0], rot: 180, name: house_n4}
+      # south row faces the street (+Y) as shipped
+      - {src: house_h, at: [-18, -11.5, 0], name: house_s1}
+      - {src: house_i, at: [-6, -11.5, 0], name: house_s2}
+      - {src: house_p, at: [6, -11.5, 0], name: house_s3}
+      - {src: house_r, at: [18, -11.5, 0], name: house_s4}
+      # lamps on the sidewalk edges, arms over the road
+      - {src: lamp, at: [-11.25, -3.2, 0], name: lamp_1}
+      - {src: lamp, at: [11.25, -3.2, 0], name: lamp_2}
+      - {src: lamp, at: [0, 3.2, 0], rot: 180, name: lamp_3}
+      # front-yard trees and bushes
+      - {src: tree_l, at: [-12, 6.5, 0], name: tree_1}
+      - {src: tree_s, at: [12, 6.5, 0], name: tree_2}
+      - {src: tree_l, at: [0, -6.5, 0], name: tree_3}
+      - {src: tree_s, at: [-24, -6.5, 0], name: tree_4}
+      - {src: bush, at: [-14.5, 6.0, 0], name: bush_1}
+      - {src: bush, at: [9.5, 6.0, 0], name: bush_2}
+      - {src: bush, at: [-9.5, -6.0, 0], name: bush_3}
+      - {src: planter, at: [3, -6.0, 0], name: planter_1}
+      # parked cars along the curb
+      - {src: sedan, at: [-6, -1.7, 0], rot: 90, name: car_1}
+      - {src: suv, at: [15, 1.7, 0], rot: -90, name: car_2}
+
+  - name: town_plaza
+    license: CC0
+    author: "Kenney; Kay Lousberg (KayKit)"
+    source: "Kenney City Kit Commercial 2.1 + Roads 2.2 + Starter-Kit-City-Builder fountain + Nature Kit; KayKit City Builder Bits (bench, streetlight, hydrant)"
+    tags: [exterior, plaza, town-center, shops, square, day]
+    options: {interior: false, loc_spacing: 1.5, max_locs: 16}
+    palette:
+      grass:  {src: {<<: *nature, member: "Models/GLTF format/ground_grass.glb"}, scale: 7.5, role: ground}
+      tile:   {src: {<<: *roads, member: "Models/GLB format/tile-low.glb"}, scale: 7.5, role: floor}
+      fountain: {src: {type: github, repo: KenneyNL/Starter-Kit-City-Builder, path: models/pavement-fountain.glb, extra: [models/Textures/colormap.png]}, scale: 7.5, role: landmark}
+      shop_a: {src: {<<: *commercial, member: "Models/GLB format/building-a.glb"}, scale: 7.5, role: building}
+      shop_b: {src: {<<: *commercial, member: "Models/GLB format/building-b.glb"}, scale: 7.5, role: building}
+      shop_c: {src: {<<: *commercial, member: "Models/GLB format/building-c.glb"}, scale: 7.5, role: building}
+      shop_d: {src: {<<: *commercial, member: "Models/GLB format/building-d.glb"}, scale: 7.5, role: building}
+      shop_h: {src: {<<: *commercial, member: "Models/GLB format/building-h.glb"}, scale: 7.5, role: building}
+      shop_e: {src: {<<: *commercial, member: "Models/GLB format/building-e.glb"}, scale: 7.5, role: building}
+      shop_g: {src: {<<: *commercial, member: "Models/GLB format/building-g.glb"}, scale: 7.5, role: building}
+      shop_f: {src: {<<: *commercial, member: "Models/GLB format/building-f.glb"}, scale: 7.5, role: building}
+      shop_k: {src: {<<: *commercial, member: "Models/GLB format/building-k.glb"}, scale: 7.5, role: building}
+      parasol: {src: {<<: *commercial, member: "Models/GLB format/detail-parasol-a.glb"}, scale: 7.5}
+      bench:  {src: {<<: *kcity, member: "KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/gltf/bench.gltf"}, scale: 4.0, role: seat}
+      light:  {src: {<<: *kcity, member: "KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/gltf/streetlight.gltf"}, scale: 4.0, role: lamp}
+      hydrant: {src: {<<: *kcity, member: "KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/gltf/firehydrant.gltf"}, scale: 4.0}
+      tree:   {src: {<<: *nature, member: "Models/GLTF format/tree_default.glb"}, scale: 4.0, role: tree}
+      bush:   {src: {<<: *nature, member: "Models/GLTF format/plant_bushLarge.glb"}, scale: 4.0}
+    layout:
+      - {src: grass, at: [-30, -30, -0.03], grid: [9, 9], step: [7.5, 7.5], name: grass}
+      - {src: tile, at: [-15, -15, 0], grid: [5, 2], step: [7.5, 7.5], name: tile_s}
+      - {src: tile, at: [-15, 7.5, 0], grid: [5, 2], step: [7.5, 7.5], name: tile_n}
+      - {src: tile, at: [-15, 0, 0], grid: [2, 1], step: [7.5, 7.5], name: tile_w}
+      - {src: tile, at: [7.5, 0, 0], grid: [2, 1], step: [7.5, 7.5], name: tile_e}
+      - {src: fountain, at: [0, 0, 0], name: fountain}
+      # shop fronts face +Y as shipped: rotate so storefronts face the fountain
+      - {src: shop_a, at: [-15, 22.5, 0], rot: 180, name: shop_n1}
+      - {src: shop_b, at: [-7.5, 22.5, 0], rot: 180, name: shop_n2}
+      - {src: shop_c, at: [0, 23.0, 0], rot: 180, name: shop_n3}
+      - {src: shop_d, at: [7.5, 22.5, 0], rot: 180, name: shop_n4}
+      - {src: shop_h, at: [15, 22.5, 0], rot: 180, name: shop_n5}
+      # east side faces -X, west side faces +X
+      - {src: shop_e, at: [22.5, 7.5, 0], rot: 90, name: shop_e1}
+      - {src: shop_g, at: [22.5, -9, 0], rot: 90, name: shop_e2}
+      - {src: shop_f, at: [-22.5, 9, 0], rot: -90, name: shop_w1}
+      - {src: shop_k, at: [-22.5, -6, 0], rot: -90, name: shop_w2}
+      # street furniture
+      - {src: bench, at: [-8, 0, 0], rot: 90, name: bench_w}
+      - {src: bench, at: [8, 0, 0], rot: 90, name: bench_e}
+      - {src: bench, at: [0, 8, 0], name: bench_n}
+      - {src: bench, at: [0, -8, 0], name: bench_s}
+      - {src: parasol, at: [-11, 14.5, 0], name: parasol_1}
+      - {src: parasol, at: [11, 14.5, 0], name: parasol_2}
+      - {src: light, at: [-12, -12, 0], name: light_sw}
+      - {src: light, at: [12, -12, 0], rot: 180, name: light_se}
+      - {src: light, at: [-12, 12, 0], name: light_nw}
+      - {src: light, at: [12, 12, 0], rot: 180, name: light_ne}
+      - {src: hydrant, at: [16, -17, 0], name: hydrant}
+      - {src: tree, at: [-17, -17, 0], name: tree_sw}
+      - {src: tree, at: [17, -21, 0], name: tree_se}
+      - {src: bush, at: [-19, -14, 0], name: bush_1}
+      - {src: bush, at: [19.5, -15, 0], name: bush_2}
+
+  - name: bedroom
+    license: CC0
+    author: "Kay Lousberg (KayKit); Kenney"
+    source: "KayKit Furniture Bits 1.0 + Restaurant Bits 1.0 (walls/floor); Kenney Furniture Kit (desk, TV, monitor)"
+    tags: [interior, bedroom, house, home]
+    options: {interior: true, loc_spacing: 0.5, max_locs: 10, clearance: 0.45}
+    palette:
+      floor: {src: {<<: *krest, member: "KayKit-Restaurant-Bits-1.0-main/addons/kaykit_restaurant_bits/Assets/gltf/floor_kitchen.gltf"}, scale: 0.7, role: floor, flat_color: [0.52, 0.34, 0.22]}
+      ceiling: {src: {<<: *krest, member: "KayKit-Restaurant-Bits-1.0-main/addons/kaykit_restaurant_bits/Assets/gltf/floor_kitchen.gltf"}, scale: 0.7, role: ceiling, flat_color: [0.93, 0.91, 0.86]}
+      wall:  {src: {<<: *krest, member: "KayKit-Restaurant-Bits-1.0-main/addons/kaykit_restaurant_bits/Assets/gltf/wall.gltf"}, scale: 0.7, role: wall}
+      wall_win: {src: {<<: *krest, member: "KayKit-Restaurant-Bits-1.0-main/addons/kaykit_restaurant_bits/Assets/gltf/wall_window_closed.gltf"}, scale: 0.7, role: wall}
+      wall_win_open: {src: {<<: *krest, member: "KayKit-Restaurant-Bits-1.0-main/addons/kaykit_restaurant_bits/Assets/gltf/wall_window_open.gltf"}, scale: 0.7, role: wall}
+      wall_door: {src: {<<: *krest, member: "KayKit-Restaurant-Bits-1.0-main/addons/kaykit_restaurant_bits/Assets/gltf/wall_doorway.gltf"}, scale: 0.7, role: wall}
+      bed:   {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/bed_single_A.gltf"}, scale: 0.7, role: bed}
+      rug:   {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/rug_rectangle_stripes_A.gltf"}, scale: 0.7, role: rug}
+      nightstand: {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/cabinet_small.gltf"}, scale: 0.6, role: surface}
+      lamp_t: {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/lamp_table.gltf"}, scale: 0.6}
+      lamp_s: {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/lamp_standing.gltf"}, scale: 0.7}
+      armchair: {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/armchair_pillows.gltf"}, scale: 0.7, role: seat}
+      shelf: {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/shelf_B_large_decorated.gltf"}, scale: 0.7}
+      frame: {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/pictureframe_large_A.gltf"}, scale: 0.7}
+      plant: {src: {<<: *kfurn, member: "KayKit-Furniture-Bits-1.0-main/addons/kaykit_furniture_bits/Assets/gltf/cactus_medium_A.gltf"}, scale: 0.6}
+      desk:  {src: {<<: *fpack, member: "Models/desk.obj"}, scale: 0.2, role: surface}
+      desk_chair: {src: {<<: *fpack, member: "Models/chairDesk.obj"}, scale: 0.17, role: seat}
+      monitor: {src: {<<: *fpack, member: "Models/computerScreen.obj"}, scale: 0.17}
+      tv_cab: {src: {<<: *fpack, member: "Models/cabinetTelevision.obj"}, scale: 0.2, role: surface}
+      tv:    {src: {<<: *fpack, member: "Models/televisionModern.obj"}, scale: 0.17}
+    layout:
+      - {src: floor, at: [-2.8, -1.4, -0.35], grid: [3, 2], step: [2.8, 2.8], name: floor}
+      - {src: ceiling, at: [-2.8, -1.4, 2.8], grid: [3, 2], step: [2.8, 2.8], name: ceiling}
+      - {src: wall, at: [-2.8, 2.975, 0], name: wall_n1}
+      - {src: wall_win, at: [0, 2.975, 0], name: wall_n2}
+      - {src: wall, at: [2.8, 2.975, 0], name: wall_n3}
+      - {src: wall, at: [-2.8, -2.975, 0], name: wall_s1}
+      - {src: wall, at: [0, -2.975, 0], name: wall_s2}
+      - {src: wall_door, at: [2.8, -2.975, 0], name: wall_s3}
+      - {src: wall, at: [-4.375, 1.4, 0], rot: 90, name: wall_w1}
+      - {src: wall, at: [-4.375, -1.4, 0], rot: 90, name: wall_w2}
+      - {src: wall_win_open, at: [4.375, 1.4, 0], rot: 90, name: wall_e1}
+      - {src: wall, at: [4.375, -1.4, 0], rot: 90, name: wall_e2}
+      - {src: bed, at: [-2.9, 1.7, 0], name: bed}
+      - {src: nightstand, at: [-1.75, 2.45, 0], name: nightstand}
+      - {src: lamp_t, at: [-1.75, 2.45, 0.6], center: true, name: table_lamp}
+      - {src: frame, at: [-2.9, 2.70, 1.35], name: picture}
+      - {src: rug, at: [0.2, -0.2, 0], name: rug}
+      - {src: desk, at: [2.3, 2.35, 0], rot: 180, name: desk}
+      - {src: monitor, at: [2.3, 2.5, 0.77], rot: 180, name: monitor}
+      - {src: desk_chair, at: [2.3, 1.55, 0], name: desk_chair}
+      - {src: tv_cab, at: [3.95, -0.9, 0], rot: 90, name: tv_cabinet}
+      - {src: tv, at: [4.0, -0.9, 0.62], rot: 90, name: tv}
+      - {src: armchair, at: [-3.2, -1.7, 0], rot: 135, name: armchair}
+      - {src: lamp_s, at: [-3.75, -0.45, 0], name: floor_lamp}
+      - {src: shelf, at: [-4.03, 0.6, 1.5], rot: 90, name: wall_shelf}
+      - {src: plant, at: [3.8, 2.4, 0], name: plant}
+
+# ----------------------------------------------------------------------------- lighting
+hdri:
+  - {name: day_sky,       license: CC0, author: "Poly Haven", source: "Poly Haven", mood: daylight_bright, src: {type: polyhaven_hdri, id: kloofendal_48d_partly_cloudy_puresky}}
+  - {name: day_street,    license: CC0, author: "Poly Haven", source: "Poly Haven", mood: daylight_bright, src: {type: polyhaven_hdri, id: pretville_street}}
+  - {name: golden_hour,   license: CC0, author: "Poly Haven", source: "Poly Haven", mood: golden_hour, src: {type: polyhaven_hdri, id: suburban_parking_area}}
+  - {name: sunset,        license: CC0, author: "Poly Haven", source: "Poly Haven", mood: golden_hour, src: {type: polyhaven_hdri, id: venice_sunset}}
+  - {name: night_street,  license: CC0, author: "Poly Haven", source: "Poly Haven", mood: night_horror, src: {type: polyhaven_hdri, id: street_lamp}}
+  - {name: night_sky,     license: CC0, author: "Poly Haven", source: "Poly Haven", mood: night_horror, src: {type: polyhaven_hdri, id: satara_night}}
+
+fonts:
+  - {name: LuckiestGuy-Regular, license: "Apache-2.0", source: "Google Fonts", src: {type: url, url: "https://raw.githubusercontent.com/google/fonts/main/apache/luckiestguy/LuckiestGuy-Regular.ttf"}}
+  - {name: Anton-Regular, license: "OFL-1.1", source: "Google Fonts", src: {type: url, url: "https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf"}}
+
+# ----------------------------------------------------------------------------- audio
+# Packs are downloaded whole; individual files are picked by audio_mix.py at mix time.
+sfx:
+  - {name: kenney_rpg_audio, category: packs, license: CC0, author: Kenney, source: "OpenGameArt", tags: [footsteps, doors, cloth, coins],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip"}}
+  - {name: kenney_interface, category: packs, license: CC0, author: Kenney, source: "OpenGameArt", tags: [ding, click, pop, swoosh],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip"}}
+  - {name: swishes, category: packs, license: CC0, source: "OpenGameArt", tags: [whoosh, swish],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/swishes.zip"}}
+  - {name: bangs, category: packs, license: CC0, source: "OpenGameArt: 25 CC0 bang sfx", tags: [boom, bang, impact],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/25-CC0-bang-sfx.zip"}}
+  - {name: cc0_sfx_100, category: packs, license: CC0, source: "OpenGameArt: 100 CC0 SFX", tags: [impact, thud, misc],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip"}}
+  - {name: retro_synth, category: packs, license: CC0, source: "OpenGameArt: 50 CC0 retro synth SFX", tags: [riser, zap, rise],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/50-CC0-retro-synth-SFX.zip"}}
+  - {name: boom, category: stingers, license: CC0, source: "OpenGameArt: Chunky Explosion", tags: [boom, vine_boom],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/Chunky%20Explosion.mp3"}}
+  - {name: whoosh, category: stingers, license: CC0, source: "OpenGameArt", tags: [whoosh],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/whoosh2_0.wav"}}
+  - {name: ding, category: stingers, license: CC0, source: "OpenGameArt: bell ding", tags: [ding],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/bell_ding1.wav"}}
+  - {name: sparkle, category: stingers, license: CC0, source: "OpenGameArt: health restore", tags: [sparkle, magic],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/health_restore.wav"}}
+  - {name: rise, category: stingers, license: CC0, source: "OpenGameArt: sound 21", tags: [rise, riser],
+     src: {type: url, url: "https://opengameart.org/sites/default/files/sound%2021_0.ogg"}}
+
+music:
+  - {name: comedy_happy_adventure, mood: comedy, license: CC0, source: "OpenGameArt",
+     src: {type: url, url: "https://opengameart.org/sites/default/files/happy_adveture.mp3"}}
+  - {name: comedy_acoustic, mood: comedy, license: CC0, source: "OpenGameArt: comedy funny background song",
+     src: {type: url, url: "https://opengameart.org/sites/default/files/acoustic_comedy.mp3"}}
+  - {name: mystery_i_swear_i_saw_it, mood: mystery, license: CC0, source: "OpenGameArt",
+     src: {type: url, url: "https://opengameart.org/sites/default/files/IswearIsawit_0.ogg"}}
+  - {name: horror_ambient, mood: horror, license: CC0, source: "OpenGameArt: ambient horror track 01",
+     src: {type: url, url: "https://opengameart.org/sites/default/files/ambient_horror_track_01_0.zip"}}
+  - {name: emotional_piano, mood: emotional, license: CC0, source: "OpenGameArt",
+     src: {type: url, url: "https://opengameart.org/sites/default/files/emotional_piano_2.ogg"}}
