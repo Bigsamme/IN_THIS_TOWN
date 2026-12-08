@@ -1,0 +1,19 @@
+{
+ "environment": "snowy_cabin_woods",
+ "lighting": "moonlit_night",
+ "fps": 24,
+ "duration": 12.4,
+ "cast": [{"spawn": "steps", "yaw": 180, "colors": {"torso": "#2f5d8a", "legs": "#3a2f28", "hair": "#c9a46a"}}],
+ "centerpieces": [
+  {"id": "beast", "kind": "snow_beast", "pos": [0.5, -17.5, 0.0], "yaw": 0, "scale": 1.25,
+   "rise": {"at": 2.6, "dur": 2.2}, "charge_step": {"at": 6.6, "dur": 1.4}, "roar": {"at": 10.2, "dur": 1.9}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.6, "waypoint": "crane_establish", "to_waypoint": "path_glide"},
+  {"from": 2.6, "to": 4.6, "size": "drone_wide", "on": "piece:beast", "az": 25, "orbit": 14, "dist": 24},
+  {"from": 4.6, "to": 6.4, "waypoint": "ots_steps", "on": "piece:beast"},
+  {"from": 6.4, "to": 8.4, "size": "low_hero", "on": "piece:beast", "az": -16, "dist": 12.5, "ground": 0.0},
+  {"from": 8.4, "to": 10.0, "waypoint": "reveal_trees", "on": "piece:beast"},
+  {"from": 10.0, "to": 12.4, "size": "macro_insert", "on": "piece:beast:face", "fill": 1.25}
+ ]
+}

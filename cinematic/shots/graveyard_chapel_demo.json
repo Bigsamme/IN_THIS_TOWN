@@ -1,0 +1,20 @@
+{
+ "environment": "graveyard_chapel",
+ "lighting": "moonlit_night",
+ "fps": 24,
+ "duration": 12.2,
+ "cast": [{"spawn": "path_mid", "yaw": 302, "colors": {"torso": "#3a5f8f", "legs": "#2b2b33", "hair": "#4a2e1c"}}],
+ "centerpieces": [
+  {"id": "ghost", "kind": "lantern_ghost", "pos": [6.2, 1.6, 0.0], "yaw": 132, "scale": 1.15,
+   "appear": {"at": 1.0, "dur": 2.2, "from": -5.5}, "raise_lantern": {"at": 5.0, "dur": 1.0},
+   "reach": {"at": 7.3, "dur": 0.9}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.6, "waypoint": "crane_establish", "to_waypoint": "path_glide"},
+  {"from": 2.6, "to": 4.6, "size": "drone_wide", "on": "spawn:path_mid", "az": 165, "orbit": 22},
+  {"from": 4.6, "to": 6.6, "waypoint": "ots_path", "on": "piece:ghost"},
+  {"from": 6.6, "to": 8.4, "size": "low_hero", "on": "piece:ghost", "az": 25, "dist": 8.0, "ground": 0.0},
+  {"from": 8.4, "to": 10.2, "waypoint": "reveal_chapel", "on": "piece:ghost"},
+  {"from": 10.2, "to": 12.2, "size": "macro_insert", "on": "piece:ghost:lantern", "fill": 0.6, "lens": 140}
+ ]
+}

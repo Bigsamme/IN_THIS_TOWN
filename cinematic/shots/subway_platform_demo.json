@@ -1,0 +1,20 @@
+{
+ "environment": "subway_platform",
+ "lighting": "moody_interior",
+ "fps": 24,
+ "duration": 12.4,
+ "cast": [{"spawn": "platform_mid", "yaw": 200, "colors": {"torso": "#c8a02a", "legs": "#2a2f3a", "hair": "#1a1410"}}],
+ "centerpieces": [
+  {"id": "eel", "kind": "sewer_eel", "pos": [-4.0, -2.2, 0.45], "yaw": 90, "scale": 0.55,
+   "surface": {"at": 1.4, "dur": 2.0, "from": -6.0},
+   "strike": {"at": 6.8, "dur": 1.2}, "jaw": {"at": 9.0, "dur": 0.8}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.6, "waypoint": "platform_glide", "to_waypoint": "platform_glide_end", "on": "piece:eel"},
+  {"from": 2.6, "to": 4.6, "size": "drone_wide", "on": "piece:eel", "az": -20, "orbit": 12, "dist": 9.0, "elev": 12},
+  {"from": 4.6, "to": 6.6, "waypoint": "ots_platform", "on": "piece:eel"},
+  {"from": 6.6, "to": 8.4, "size": "low_hero", "on": "piece:eel", "az": -30, "dist": 6.0, "ground": 1.2},
+  {"from": 8.4, "to": 10.2, "size": "macro_insert", "on": "piece:eel:jaw", "fill": 1.6},
+  {"from": 10.2, "to": 12.4, "waypoint": "reveal_stair", "on": "piece:eel"}
+ ]
+}

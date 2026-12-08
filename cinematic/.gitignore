@@ -1,0 +1,7 @@
+# Renders stay local, except the gallery: one photo per set and monster is part of the project.
+out/*
+!out/gallery/
+assets/environments/**/*.blend
+assets/environments/**/*.blend1
+__pycache__/
+assets/environments/*.lock

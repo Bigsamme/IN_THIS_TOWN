@@ -1,0 +1,19 @@
+{
+ "environment": "ski_lodge",
+ "lighting": "twilight_dusk",
+ "fps": 24,
+ "duration": 12.4,
+ "cast": [{"spawn": "deck_east", "yaw": 160, "colors": {"torso": "#b8302a", "legs": "#23262b", "hair": "#3a2a20"}}],
+ "centerpieces": [
+  {"id": "beast", "kind": "snow_beast", "pos": [0.0, 12.0, 0.0], "yaw": 180, "scale": 1.25,
+   "rise": {"at": 2.6, "dur": 2.2}, "charge_step": {"at": 6.6, "dur": 1.4}, "roar": {"at": 10.2, "dur": 1.9}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.6, "waypoint": "crane_establish", "to_waypoint": "plaza_glide"},
+  {"from": 2.6, "to": 4.6, "size": "drone_wide", "on": "piece:beast", "az": -24, "orbit": -8, "dist": 26},
+  {"from": 4.6, "to": 6.4, "waypoint": "ots_deck", "on": "piece:beast"},
+  {"from": 6.4, "to": 8.4, "size": "low_hero", "on": "piece:beast", "az": 18, "dist": 12.5, "ground": 0.0},
+  {"from": 8.4, "to": 10.0, "waypoint": "reveal_lift", "on": "piece:beast"},
+  {"from": 10.0, "to": 12.4, "size": "macro_insert", "on": "piece:beast:face", "fill": 1.25}
+ ]
+}

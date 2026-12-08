@@ -1,0 +1,20 @@
+{
+ "environment": "abandoned_mall",
+ "lighting": "moody_interior",
+ "fps": 24,
+ "duration": 12.4,
+ "cast": [{"spawn": "atrium", "yaw": 0, "colors": {"torso": "#7a2e2e", "legs": "#2a2f3a", "hair": "#2a1d14"}}],
+ "centerpieces": [
+  {"id": "wolf", "kind": "giant_wolf", "pos": [-2.0, 15.0, 0.0], "yaw": 180, "scale": 1.0,
+   "stalk": {"at": 2.4, "dur": 3.0, "dist": 2.6, "steps": 2}, "snarl": {"at": 6.5, "dur": 2.2},
+   "howl": {"at": 9.9, "dur": 2.4}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.4, "waypoint": "crane_establish", "to_waypoint": "atrium_glide"},
+  {"from": 2.4, "to": 4.6, "size": "drone_wide", "on": "piece:wolf", "az": -10, "orbit": 20, "dist": 12},
+  {"from": 4.6, "to": 6.4, "waypoint": "ots_atrium", "on": "piece:wolf"},
+  {"from": 6.4, "to": 8.4, "size": "macro_insert", "on": "piece:wolf:snarl", "az": 20, "fill": 1.3},
+  {"from": 8.4, "to": 9.8, "waypoint": "reveal_gallery", "on": "piece:wolf"},
+  {"from": 9.8, "to": 12.4, "size": "low_hero", "on": "piece:wolf", "az": -30, "dist": 10, "ground": 0.0}
+ ]
+}

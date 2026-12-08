@@ -1,0 +1,20 @@
+{
+ "environment": "neon_diner_street",
+ "lighting": "twilight_dusk",
+ "fps": 24,
+ "duration": 12.2,
+ "cast": [{"spawn": "north_walk", "yaw": 180, "colors": {"torso": "#8f3a3a", "legs": "#2b2b33", "hair": "#2a1c14"}}],
+ "centerpieces": [
+  {"id": "ghost", "kind": "lantern_ghost", "pos": [1.5, -0.5, 0.0], "yaw": 0, "scale": 0.95,
+   "appear": {"at": 1.0, "dur": 2.2, "from": -5.0}, "raise_lantern": {"at": 5.0, "dur": 1.0},
+   "reach": {"at": 7.3, "dur": 0.9}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.6, "waypoint": "crane_establish", "to_waypoint": "north_glide"},
+  {"from": 2.6, "to": 4.6, "size": "drone_wide", "on": "piece:ghost", "az": -35, "orbit": 25, "dist": 15},
+  {"from": 4.6, "to": 6.6, "waypoint": "ots_north", "on": "piece:ghost"},
+  {"from": 6.6, "to": 8.4, "size": "low_hero", "on": "piece:ghost", "az": 20, "dist": 7.5, "ground": 0.0},
+  {"from": 8.4, "to": 10.2, "waypoint": "reveal_diner", "on": "piece:ghost"},
+  {"from": 10.2, "to": 12.2, "size": "macro_insert", "on": "piece:ghost:lantern", "fill": 0.6, "lens": 140}
+ ]
+}

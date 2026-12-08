@@ -1,0 +1,19 @@
+{
+ "environment": "barn_cornfield",
+ "lighting": "twilight_dusk",
+ "fps": 24,
+ "duration": 12.2,
+ "cast": [{"spawn": "lane_mid", "yaw": 230, "colors": {"torso": "#4f6f3a", "legs": "#3a3a44", "hair": "#c89a50"}}],
+ "centerpieces": [
+  {"id": "scarecrow", "kind": "scarecrow_wraith", "pos": [7.0, 6.0, 0.0], "yaw": 25, "scale": 1.0,
+   "twitch": {"at": 3.2, "dur": 0.8}, "unhook": {"at": 6.0, "dur": 0.9}, "lurch": {"at": 8.6, "dur": 1.1}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.6, "waypoint": "crane_establish", "to_waypoint": "lane_glide"},
+  {"from": 2.6, "to": 4.6, "size": "drone_wide", "on": "piece:scarecrow", "az": -20, "orbit": 18, "dist": 16},
+  {"from": 4.6, "to": 6.6, "waypoint": "ots_lane", "on": "piece:scarecrow"},
+  {"from": 6.6, "to": 8.4, "waypoint": "reveal_barn", "on": "piece:scarecrow"},
+  {"from": 8.4, "to": 10.2, "size": "low_hero", "on": "piece:scarecrow", "az": 10, "dist": 6.0, "ground": 0.0},
+  {"from": 10.2, "to": 12.2, "size": "macro_insert", "on": "piece:scarecrow:face", "fill": 0.55, "lens": 160}
+ ]
+}

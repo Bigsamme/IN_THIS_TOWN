@@ -1,0 +1,78 @@
+{
+ "environment": "harbor_pier",
+ "lighting": "moonlit_night",
+ "fps": 24,
+ "duration": 14.0,
+ "centerpieces": [
+  {
+   "id": "angler",
+   "kind": "angler",
+   "pos": [
+    0,
+    -31,
+    -1.1
+   ],
+   "yaw": 0,
+   "scale": 1.6,
+   "rise": {
+    "at": 0.6,
+    "dur": 2.4,
+    "from": -10.0
+   },
+   "lure": {
+    "at": 3.4,
+    "dur": 1.4
+   },
+   "maw": {
+    "at": 6.0,
+    "dur": 0.8
+   },
+   "lunge": {
+    "at": 8.0,
+    "dur": 2.0
+   }
+  }
+ ],
+ "shots": [
+  {
+   "from": 10.0,
+   "to": 11.0,
+   "size": "drone_wide",
+   "on": "piece:angler",
+   "az": 35,
+   "dist": 20.0,
+   "elev": 12,
+   "orbit": 0
+  },
+  {
+   "from": 11.0,
+   "to": 12.0,
+   "size": "drone_wide",
+   "on": "piece:angler",
+   "az": 95,
+   "dist": 20.0,
+   "elev": 12,
+   "orbit": 0
+  },
+  {
+   "from": 12.0,
+   "to": 13.0,
+   "size": "drone_wide",
+   "on": "piece:angler",
+   "az": 150,
+   "dist": 20.0,
+   "elev": 20,
+   "orbit": 0
+  },
+  {
+   "from": 13.0,
+   "to": 14.0,
+   "size": "drone_wide",
+   "on": "piece:angler",
+   "az": -60,
+   "dist": 20.0,
+   "elev": 5,
+   "orbit": 0
+  }
+ ]
+}

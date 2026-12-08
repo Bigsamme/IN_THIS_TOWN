@@ -1,0 +1,20 @@
+{
+ "environment": "fairground_pier",
+ "lighting": "moonlit_night",
+ "fps": 24,
+ "duration": 12.4,
+ "cast": [{"spawn": "pier_end", "yaw": 180, "colors": {"torso": "#c4281c", "legs": "#24324f", "hair": "#2a1b14"}}],
+ "centerpieces": [
+  {"id": "angler", "kind": "angler", "pos": [0, -47, -1.6], "yaw": 0, "scale": 1.6,
+   "rise": {"at": 3.4, "dur": 2.2, "from": -9.0}, "lure": {"at": 5.0, "dur": 1.4},
+   "maw": {"at": 7.0, "dur": 0.7}, "lunge": {"at": 8.8, "dur": 1.6}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.6, "waypoint": "crane_establish", "to_waypoint": "gate_low"},
+  {"from": 2.6, "to": 4.6, "size": "drone_wide", "on": "spawn:pier_end", "az": 200, "orbit": 14},
+  {"from": 4.6, "to": 6.8, "waypoint": "ots_end", "on": "piece:angler"},
+  {"from": 6.8, "to": 8.4, "waypoint": "reveal_wheel", "on": "piece:angler"},
+  {"from": 8.4, "to": 10.2, "size": "low_hero", "on": "piece:angler", "az": -12, "dist": 13.5, "ground": 0.0},
+  {"from": 10.2, "to": 12.4, "size": "macro_insert", "on": "piece:angler:lure", "fill": 1.2}
+ ]
+}

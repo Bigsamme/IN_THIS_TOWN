@@ -1,0 +1,20 @@
+{
+ "environment": "desert_gas_station",
+ "lighting": "twilight_dusk",
+ "fps": 24,
+ "duration": 12.4,
+ "cast": [{"spawn": "roadside", "yaw": 180, "colors": {"torso": "#8a3a2a", "legs": "#2a3a5a", "hair": "#2a1a10"}}],
+ "centerpieces": [
+  {"id": "moth", "kind": "moth_titan", "pos": [0.0, 6.0, 5.95], "yaw": 0, "scale": 1.0, "perch_r": 3.0,
+   "land": {"at": 0.3, "dur": 2.7, "from": [-18.0, 34.0, 14.0]}, "spread": {"at": 5.0, "dur": 1.2},
+   "take_off": {"at": 10.0, "dur": 2.4, "to": [8.0, -40.0, 18.0]}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.4, "waypoint": "crane_establish", "to_waypoint": "road_glide"},
+  {"from": 2.4, "to": 4.6, "size": "drone_wide", "on": "piece:moth", "az": 25, "orbit": -15, "dist": 18},
+  {"from": 4.6, "to": 6.4, "waypoint": "ots_road", "on": "piece:moth"},
+  {"from": 6.4, "to": 8.2, "size": "macro_insert", "on": "piece:moth:eyespot", "az": 15, "fill": 1.6},
+  {"from": 8.2, "to": 9.8, "size": "low_hero", "on": "piece:moth:top", "az": -20, "dist": 18, "ground": 0.0},
+  {"from": 9.8, "to": 12.4, "waypoint": "reveal_sign", "on": "piece:moth"}
+ ]
+}

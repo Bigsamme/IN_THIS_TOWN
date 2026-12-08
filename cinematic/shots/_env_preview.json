@@ -1,0 +1,13 @@
+{
+ "environment": "fairground_pier",
+ "fps": 24,
+ "duration": 6.0,
+ "centerpieces": [],
+ "shots": [
+  {"from": 0.0, "to": 1.5, "waypoint": "crane_establish", "to_waypoint": "gate_low"},
+  {"from": 1.5, "to": 2.7, "size": "drone_wide", "on": "spawn:stalls", "az": 215, "orbit": 8},
+  {"from": 2.7, "to": 3.9, "waypoint": "ots_end"},
+  {"from": 3.9, "to": 5.0, "waypoint": "reveal_wheel"},
+  {"from": 5.0, "to": 6.0, "size": "low_hero", "on": "spawn:pier_end", "az": 0}
+ ]
+}

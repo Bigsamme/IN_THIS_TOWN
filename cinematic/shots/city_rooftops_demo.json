@@ -1,0 +1,20 @@
+{
+ "environment": "city_rooftops",
+ "lighting": "moonlit_night",
+ "fps": 24,
+ "duration": 12.4,
+ "cast": [{"spawn": "tank_watch", "yaw": 10, "colors": {"torso": "#c8a040", "legs": "#23262e", "hair": "#1a1410"}}],
+ "centerpieces": [
+  {"id": "moth", "kind": "moth_titan", "pos": [5.5, 5.0, 7.45], "yaw": 180, "scale": 1.0, "perch_r": 2.3,
+   "land": {"at": 0.3, "dur": 2.7, "from": [-15.0, -12.0, 7.0]}, "spread": {"at": 5.0, "dur": 1.2},
+   "take_off": {"at": 10.0, "dur": 2.4, "to": [-8.0, 24.0, 12.0]}}
+ ],
+ "shots": [
+  {"from": 0.0, "to": 2.4, "waypoint": "crane_establish", "to_waypoint": "roof_glide"},
+  {"from": 2.4, "to": 4.6, "size": "drone_wide", "on": "piece:moth", "az": -35, "orbit": 15, "dist": 18},
+  {"from": 4.6, "to": 6.4, "waypoint": "ots_roof", "on": "piece:moth"},
+  {"from": 6.4, "to": 8.2, "size": "macro_insert", "on": "piece:moth:eyespot", "az": -95, "fill": 1.6},
+  {"from": 8.2, "to": 9.8, "size": "low_hero", "on": "piece:moth:top", "az": -45, "dist": 17, "ground": 0.0},
+  {"from": 9.8, "to": 12.4, "waypoint": "reveal_east_roof", "on": "piece:moth"}
+ ]
+}
