@@ -50,6 +50,9 @@ voice:
   sample_rate: 48000
   kokoro:
     voice: "am_adam"         # deep male narrator
+    # Kokoro's am_adam already reads at ~3.5 words/s, the energetic Shorts pace; the 1.25x atempo above is for
+    # ElevenLabs. Sped up again, a 150-200 word script lands under 40 s instead of the format's 45-60 s.
+    speed: 1.0
     lang_code: "a"           # American English
   elevenlabs:
     voice_id: "pNInz6obpgDQGcFmaJgB"   # "Adam" premade
@@ -66,7 +69,7 @@ alignment:
 script:
   default_format: "punchline"   # punchline | mystery
   llm_backend: "auto"           # auto | anthropic | template
-  anthropic_model: "claude-sonnet-5-5"
+  anthropic_model: "claude-opus-5-5"
   max_cast: 4
 
 camera:
