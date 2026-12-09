@@ -35,7 +35,8 @@ import soundfile as sf
 from engine.config import load_config
 
 LEAD_PAD_S = 0.05            # the hook starts speaking on frame ~1
-TAIL_PAD_S = 0.35            # room for the last word's release
+TAIL_PAD_S = 0.35            # room for the last word's release (before alignment)
+END_PAD_S = 0.5              # after alignment the track ends this long after the last spoken script word
 EDGE_PAD_S = 0.03            # kept around each line when stripping its silence
 MIN_WORD_S = 0.04
 MIN_MATCH_RATIO = 0.80       # share of script words whisper must confirm
@@ -170,14 +171,45 @@ def atempo(x: np.ndarray, sr_in: int, speed: float, sr_out: int) -> np.ndarray:
     return np.asarray(y, dtype=np.float32)
 
 
-def build_track(lines: list[dict], clips: list[np.ndarray], sr: int, v: dict) -> tuple[np.ndarray, list[dict], dict]:
+# Cadence per beat kind: (tempo multiplier on top of the backend speed, gap before the line in s). The hook is
+# brisk, gags speed up one notch each (rule of three), the twist is deliberate, and the last line lands fast after
+# a comic beat. The twist line's gap is always voice.twist_pause_s.
+CADENCE = {"hook": (1.06, 0.10), "rule": (1.04, 0.12), "exception": (1.0, 0.14), "arrival": (1.0, 0.14),
+           "escalation": (1.0, 0.10), "gags": (1.03, 0.10), "slip": (1.0, 0.14), "mystery": (0.96, 0.18),
+           "twist": (0.94, 0.14), "reveal": (0.94, 0.16), "punchline": (0.98, 0.14), "loop": (1.02, 0.14)}
+FINAL_LINE = (1.08, 0.32)    # punchy closer after a beat of silence
+
+
+def cadence(lines: list[dict], beats: dict | None = None) -> list[tuple[float, float]]:
+    """(tempo, gap) per line from its beat kind; escalation beats get faster and tighter in order."""
+    beats = beats or {}
+    out, esc_seen, last_beat = [], [], None
+    for i, line in enumerate(lines):
+        kind = beats.get(line["beat"], line.get("kind", ""))
+        tempo, gap = CADENCE.get(kind, (1.0, 0.12))
+        if kind == "escalation":
+            if line["beat"] not in esc_seen:
+                esc_seen.append(line["beat"])
+            k = len(esc_seen) - 1
+            tempo, gap = tempo + 0.03 * k, max(0.06, gap - 0.02 * k)
+        if i == len(lines) - 1 and len(lines) > 1:
+            tempo, gap = FINAL_LINE
+        if last_beat is not None and line["beat"] != last_beat:
+            gap += 0.06                                   # a breath between beats
+        out.append((tempo, gap))
+        last_beat = line["beat"]
+    return out
+
+
+def build_track(lines: list[dict], clips: list[np.ndarray], sr: int, v: dict,
+                gaps: list[float] | None = None) -> tuple[np.ndarray, list[dict], dict]:
     """Join processed line clips. Returns audio, per-line windows and the twist pause."""
     parts = [np.zeros(int(LEAD_PAD_S * sr), np.float32)]
     t = LEAD_PAD_S
     windows, twist = [], None
     for i, (line, clip) in enumerate(zip(lines, clips)):
         if i > 0:
-            gap = v["twist_pause_s"] if line.get("twist") else v["line_gap_s"]
+            gap = v["twist_pause_s"] if line.get("twist") else (gaps[i] if gaps else v["line_gap_s"])
             if line.get("twist"):
                 twist = {"line": line["id"], "start": round(t, 4), "end": round(t + gap, 4)}
             parts.append(np.zeros(int(round(gap * sr)), np.float32))
@@ -193,6 +225,24 @@ def build_track(lines: list[dict], clips: list[np.ndarray], sr: int, v: dict) ->
     if peak > 0:
         audio = audio * (0.89 / peak)                 # -1 dBFS peak; loudness is set later in the mix
     return audio, windows, twist
+
+
+def trim_tail(audio: np.ndarray, sr: int, words: list[dict], heard: list[dict],
+              pad: float = END_PAD_S) -> tuple[np.ndarray, dict]:
+    """End the track `pad` after the last script word, so nothing the TTS added after it survives: a repeated
+    final phrase ("...gone out. gone out."), a breath or a click. Returns (audio, report). The report lists the
+    heard words after the last script word (`extra`), which is how a duplicated ending shows up."""
+    if not words:
+        return audio, {"cut_s": round(len(audio) / sr, 4), "extra": []}
+    last = max(w.get("end", 0.0) for w in words)
+    # a duplicated ending: whisper heard the final script words again after they were matched
+    extra = [h["word"] for h in heard if h["start"] >= last - 0.02 and h["end"] > last + 0.05]
+    cut = min(len(audio), int(round((last + pad) * sr)))
+    out = audio[:cut].copy()
+    f = min(len(out), int(0.03 * sr))
+    if f:
+        out[-f:] *= np.linspace(1.0, 0.0, f, dtype=out.dtype)
+    return out, {"cut_s": round(cut / sr, 4), "last_word_end": round(last, 4), "extra": extra}
 
 
 # ----------------------------------------------------------------------------- alignment
@@ -335,7 +385,7 @@ def verify(t: dict, v: dict | None = None) -> list[str]:
         if first and first["start"] < tw["end"] - 0.05:
             p.append("twist line starts inside its pause")
     # dead air: only the twist pause may exceed max_silence (+ the line gap's word edges)
-    limit = v["max_silence_s"] + v["line_gap_s"] + 0.35
+    limit = v["max_silence_s"] + max(v["line_gap_s"], FINAL_LINE[1] + 0.06) + 0.35
     for a, b in zip(words, words[1:]):
         gap = b["start"] - a["end"]
         in_twist = tw and a["end"] <= tw["end"] + 0.05 and b["start"] >= tw["start"] - 0.05
@@ -347,6 +397,11 @@ def verify(t: dict, v: dict | None = None) -> list[str]:
         p.append(f"{dur:.1f}s of voice; a {t['format']} runs {rng[0]:.0f}-{rng[1]:.0f}s (adjust the script length)")
     if words[0]["start"] > 1.0:
         p.append("the hook starts later than 1 s")
+    tail = dur - max(w["end"] for w in words)
+    if tail > END_PAD_S + 0.1:
+        p.append(f"{tail:.2f}s after the last word (trim to {END_PAD_S}s)")
+    if (t.get("tail") or {}).get("extra"):
+        p.append("heard words after the script ended (duplicated ending?): " + " ".join(t["tail"]["extra"]))
     return p
 
 
@@ -361,20 +416,26 @@ def run(episode: Path, backend: str | None = None) -> dict:
     tts = TTS[backend]
     sr = int(v["sample_rate"])
     clips = []
-    for line in lines:
+    cad = cadence(lines, {b["id"]: b["kind"] for b in script.get("beats", [])})
+    for line, (tempo, _gap) in zip(lines, cad):
         raw, sr_raw = tts(line["text"], v, line.get("speaker", "narrator"))
-        clips.append(atempo(trim_silence(raw, sr_raw, v["max_silence_s"]), sr_raw, backend_speed(v, backend), sr))
-    audio, windows, twist = build_track(lines, clips, sr, v)
+        clips.append(atempo(trim_silence(raw, sr_raw, v["max_silence_s"]), sr_raw,
+                            backend_speed(v, backend) * tempo, sr))
+    audio, windows, twist = build_track(lines, clips, sr, v, [g for _t, g in cad])
     wav = episode / "voice.wav"
     sf.write(wav, audio, sr, subtype="PCM_16")
     heard = transcribe(wav, " ".join(l["text"] for l in lines), cfg.get("alignment", {}))
     words, ratio = align(windows, heard)
+    audio, tail = trim_tail(audio, sr, words, heard)
+    sf.write(wav, audio, sr, subtype="PCM_16")
+    for w in windows:
+        w["end"] = round(min(w["end"], len(audio) / sr), 4)
     add_frames(words, fps)
     t = {
         "audio": wav.name, "duration": round(len(audio) / sr, 4), "sample_rate": sr, "fps": fps,
         "frames": int(math.ceil(len(audio) / sr * fps)), "backend": backend, "speed": backend_speed(v, backend),
         "format": script.get("format"),
-        "twist": twist, "match_ratio": round(ratio, 4), "lines": windows, "words": words,
+        "twist": twist, "match_ratio": round(ratio, 4), "lines": windows, "words": words, "tail": tail,
     }
     problems = verify(t, v)
     t["verified"] = not problems

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turnaround sheet of R6 cast members: front, 3/4, side, back and a face close-up per character.
+"""Turnaround sheet of the R15-jointed cast (R6 proportions): front, 3/4, side, back and a face close-up per character.
 
     python tools/turnaround.py --cast kid teen officer               # -> assets/turnaround_r6.jpg
     python tools/turnaround.py --cast kid --expressions               # all expressions of one face
@@ -129,6 +129,9 @@ def inside(args):
         if cfg.get("expressions"):
             for ex in sl.faces_meta()["expressions"]:
                 sl.set_expression(c, ex)
+                mouth = sl.faces_meta().get("expression_mouth", {}).get(ex)
+                if mouth:
+                    sl.set_mouth(c, mouth)                 # the resting mouth that goes with it
                 p = out / f"{name}_face_{ex}.png"
                 shoot(p, head_c, (0.95 * 3 * stud) / (2 * math.tan(math.radians(14))), 28, FACE_W, FACE_H, head_c.z + 0.1 * stud)
                 tiles.append(str(p))
@@ -163,7 +166,7 @@ def compose(cast, tile_dir: Path, out: Path, expressions=False, views=None):
     H = top + len(cast) * (th + label_h + pad) + pad
     sheet = Image.new("RGB", (W, H), (24, 26, 32))
     d = ImageDraw.Draw(sheet)
-    title = "IN THIS TOWN - R6 cast turnaround"
+    title = "IN THIS TOWN - cast turnaround"
     tfont = font
     if font_p.exists():
         size = 34

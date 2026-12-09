@@ -2708,6 +2708,7 @@ def save(kit, info) -> dict:
         "recommended_lighting": info["recommended_lighting"],
         "built_by": "tools/build_environment.py %s" % kit.id,
     }
+    entry.update(info.get("extra", {}))        # optional set keys: setting_type, room, markers, marker_check
     # several sets may build at once: lock, read-modify-write, then swap the file in atomically
     import fcntl
     with open(MANIFEST + ".lock", "w") as lk:

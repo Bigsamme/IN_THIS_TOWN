@@ -1295,6 +1295,8 @@ def process_r6_character(job, arm):
         "face": res["face"],
         "rig_type": "r6",
         "eye_clearance": eye_check,
+        "body": res.get("body", "r6"),
+        "joints": res.get("joints", []),
         "r6": {"stud": stud, "proportions_studs": res["proportions_studs"],
                "root_motion_scale": res["root_motion_scale"], "spec": opts["r6"]},
         "forward": "-Y",

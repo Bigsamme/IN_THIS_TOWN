@@ -48,6 +48,7 @@ class LanternGhost(HeroPiece):
                                          hem="#1d2224", glow="#a8ecff", sss=0.4, aspect=(5.0, 2.0))
         self.m_void = C.void_material("%s_void" % pid)
         self.m_eye = C.glow_material("%s_eye" % pid, "#f4fbff", "#5fc8ff", "EYE_GLOW")
+        self.m_smile = C.glow_material("%s_smile" % pid, "#f4fbff", "#5fc8ff", "SMILE_GLOW", base="#020304")
         self.m_bone = angler_bone_material("%s_finger" % pid, ((0.0, "#4a5450"), (0.35, "#8e978e"), (0.85, "#b9bfae"),
                                                               (1.0, "#2a2622")), rough=0.45, sss=0.35, coat=0.3)
         self.m_iron = C.iron_material("%s_iron" % pid)
@@ -132,6 +133,25 @@ class LanternGhost(HeroPiece):
             bpy.data.meshes.remove(me)
             tmp.free()
         self.eyes = C.static_obj("%s_eyes" % pid, bm, self.m_eye, col, self.root, shadow=False)
+        # the cashier's smile: a thin crescent of cold light under the eyes, dark (invisible in the void) until
+        # the entry's "smile" key lights it
+        bm = bmesh.new()
+        hw, n = 0.15, 15
+        for i in range(n):
+            u = -1.0 + 2.0 * i / (n - 1)
+            x, z = u * hw, 3.395 + 0.06 * u * u
+            slope = math.atan(2 * 0.06 * u / hw)
+            tmp = bmesh.new()
+            bmesh.ops.create_uvsphere(tmp, u_segments=12, v_segments=8, radius=1.0)
+            thick = 0.013 * (1.0 - 0.45 * u * u)
+            M = (Matrix.Translation((x, 0.355 - 0.03 * u * u, z)) @ Matrix.Rotation(-slope, 4, "Y")
+                 @ Matrix.Diagonal((0.024, 0.012, thick, 1.0)))
+            bmesh.ops.transform(tmp, matrix=M, verts=tmp.verts)
+            tmp.to_mesh(me := bpy.data.meshes.new("tmp_smile"))
+            bm.from_mesh(me)
+            bpy.data.meshes.remove(me)
+            tmp.free()
+        self.smile = C.static_obj("%s_smile" % pid, bm, self.m_smile, col, self.root, shadow=False)
 
     def _build_arms(self, pid, rng, col):
         self.sl_rc = (15, 17)
@@ -520,6 +540,8 @@ class LanternGhost(HeroPiece):
         eye = smooth((a01 - 0.55) / 0.45) * (7.0 + 9.0 * rk + 3.0 * rl) * (0.9 + 0.1 * math.sin(t * 3.1))
         eye *= self._vis(P, G["head"], 0.3 * s)
         C.knob(mats, "EYE_GLOW", eye)
+        sm = pieces.ramp(self.e.get("smile"), t) if self.e.get("smile") else 0.0
+        C.knob(mats, "SMILE_GLOW", eye * 0.9 * sm)
         C.knob(mats, "EYE_GLOW_T", t * 0.4)
         self.e_light.data.energy = 1.6 * s * s * eye
         self.e_light.hide_render = eye <= 1e-4

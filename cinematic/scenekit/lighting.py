@@ -70,6 +70,36 @@ PRESETS = {
         "look": "AgX - Punchy", "exposure": 0.45,
         "glare": {"threshold": 0.9, "strength": 0.26, "size": 6, "maximum": 4.0},
     },
+    # an enclosed shop after hours: the tubes do the lighting; the "key" only leaks through the front windows
+    "store_fluorescent": {
+        "sky": {"zenith": "#0a0f1c", "mid": "#141d33", "horizon": "#26324d", "ground": "#08090c",
+                "strength": 0.25, "glow_az": 0.0, "glow": "#5f75a8", "glow_strength": 0.1},
+        "key": {"color": "#8fa6dd", "energy": 0.2, "elev": 30.0, "az": 180.0, "angle": 0.1},
+        "sunset": None,
+        "fill": {"color": "#dfe6f2", "energy": 18.0},
+        "practical": {"color": "#eef2ff", "energy_scale": 1.0, "emission": 6.0},
+        "fog": {"density": 0.004, "color": "#c8ccd6", "anisotropy": 0.2},
+        "wet": {"wetness": 0.0, "puddles": 0.0},
+        "water": {"color": "#0c1418", "roughness": 0.05, "waves": 0.1},
+        "look": "AgX - Medium High Contrast", "exposure": 0.2,
+        "glare": {"threshold": 1.1, "strength": 0.15, "size": 6, "maximum": 4.0},
+    },
+    # bright midday (recess, playground comedy): high warm-white sun, blue sky, sky-blue bounce, dry ground,
+    # the set's night dressing (moon, night clouds, moonlight) hidden and its practicals / windows nearly off
+    "daylight_bright": {
+        "sky": {"zenith": "#3f7fd6", "mid": "#7fb2ee", "horizon": "#d8e8f7", "ground": "#4a4a44",
+                "strength": 1.2, "glow_az": 160.0, "glow": "#fff2d8", "glow_strength": 0.5},
+        "key": {"color": "#fff1dc", "energy": 4.2, "elev": 58.0, "az": 160.0, "angle": 0.03},     # high sun
+        "sunset": None,
+        "fill": {"color": "#a9c8f0", "energy": 70.0},                                             # sky bounce
+        "practical": {"color": "#fff4e0", "energy_scale": 0.05, "emission": 0.3},
+        "fog": {"density": 0.0, "color": "#d8e4f2", "anisotropy": 0.3},
+        "wet": {"wetness": 0.0, "puddles": 0.0},
+        "water": {"color": "#1d4a63", "roughness": 0.04, "waves": 0.18},
+        "look": "AgX - Medium High Contrast", "exposure": 0.0,
+        "glare": {"threshold": 1.6, "strength": 0.12, "size": 6, "maximum": 6.0},
+        "hide": ("sky_moon", "sky_clouds", "moonlight", "haze_"),
+    },
 }
 WARM_LIGHT = "#ffa44a"
 

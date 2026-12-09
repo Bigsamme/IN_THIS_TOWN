@@ -116,6 +116,7 @@ def load_character(manifest_path, location=(0, 0, 0), yaw_deg=0.0, instance_name
             s.material and s.material.name.startswith(mat_name) for s in o.material_slots)), None)
         if head_obj:
             c.head_material = next(s.material for s in head_obj.material_slots if s.material.name.startswith(mat_name))
+            bind_mouth_atlas(c)
     if c.armature and c.armature.animation_data:
         c.armature.animation_data.action = None
     default = face.get("default_expression")
@@ -170,6 +171,40 @@ def iter_fcurves(action):
                 yield from bag.fcurves
 
 
+def mouth_atlas_image():
+    """The current mouth atlas from disk (cast .blends pack the 2x2 atlas they were built with)."""
+    meta = faces_meta()
+    name = "mouth_atlas_%dx%d" % tuple(meta["mouth_grid"])
+    img = bpy.data.images.get(name)
+    if img is None:
+        img = bpy.data.images.load(str(FACES_JSON.parent / meta["mouth_atlas"]))
+        img.name = name
+        try:
+            img.colorspace_settings.name = "sRGB"
+        except TypeError:
+            pass
+    return img
+
+
+def bind_mouth_atlas(char: Character):
+    """Point the head's Mouth decal at the current mouth atlas and grid from faces.json. Returns the grid."""
+    nt = char.head_material.node_tree if char.head_material else None
+    if nt is None or "MouthMapping" not in nt.nodes:
+        return None
+    cols, rows = faces_meta()["mouth_grid"]
+    mp = nt.nodes["MouthMapping"]
+    if abs(mp.inputs["Scale"].default_value[0] - 1 / cols) > 1e-4 or abs(mp.inputs["Scale"].default_value[1] - 1 / rows) > 1e-4:
+        mp.inputs["Scale"].default_value = (1 / cols, 1 / rows, 1)
+        mp.inputs["Location"].default_value = (0.0, (rows - 1) / rows, 0)     # cell 0
+    tex = nt.nodes.get("Mouth")
+    if tex is not None:
+        tex.image = mouth_atlas_image()
+    spec = (char.manifest.get("face") or {}).get("mouth")
+    if spec:
+        spec["grid"] = [cols, rows]
+    return cols, rows
+
+
 def _face_slot(char: Character, part: str):
     face = char.manifest.get("face") or {}
     spec = face.get(part)
@@ -187,7 +222,7 @@ def set_expression(char: Character, expression: str | int, frame: int | None = N
 def set_mouth(char: Character, mouth: str | int, frame: int | None = None):
     spec = _face_slot(char, "mouth")
     idx = mouth if isinstance(mouth, int) else faces_meta()["mouths"][mouth]
-    _set_cell(char.head_material, spec["node"], idx, spec["grid"], frame)
+    _set_cell(char.head_material, spec["node"], idx, bind_mouth_atlas(char) or spec["grid"], frame)
 
 
 # ---------------------------------------------------------------------------- poses

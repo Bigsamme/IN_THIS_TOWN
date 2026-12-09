@@ -1,4 +1,4 @@
-"""Authentic Roblox R6 avatar builder (runs inside Blender, imported by prep_blend.py).
+"""Roblox avatar builder, R6 proportions with R15 joints (runs inside Blender, imported by prep_blend.py).
 
 Builds the classic six-part R6 body in exact stud proportions, re-homes an existing
 7-bone armature (root, spine, head, arm.L/R, leg.L/R, with its baked clips) onto
@@ -42,6 +42,7 @@ LIMB_R = {"U": (217, 289, 281, 353), "F": (217, 355, 281, 483), "D": (217, 485, 
 LIMB_L = {"U": (308, 289, 372, 353), "F": (308, 355, 372, 483), "D": (308, 485, 372, 549),
           "L": (374, 355, 438, 483), "B": (440, 355, 504, 483), "R": (506, 355, 570, 483)}
 
+PLASTIC_COAT = 0.18 # clear-coat weight on every avatar material (0 = the old flat SmoothPlastic)
 HEAD_R = 0.60       # studs, visible head radius
 HEAD_H = 1.20       # studs, visible head height
 HEAD_FILLET = 0.30  # studs, rounding of the top/bottom rim
@@ -88,6 +89,9 @@ def smooth_plastic(name, color=(0.8, 0.8, 0.8), roughness=0.3, spec=0.5):
         p.inputs["Specular IOR Level"].default_value = spec
     elif "Specular" in p.inputs:
         p.inputs["Specular"].default_value = spec
+    if "Coat Weight" in p.inputs:            # a thin clear coat: the toy-plastic sheen on edges and highlights
+        p.inputs["Coat Weight"].default_value = PLASTIC_COAT
+        p.inputs["Coat Roughness"].default_value = 0.22
     mat["smooth_plastic"] = True
     return mat
 
@@ -278,8 +282,11 @@ def _new_obj(name, bm, coll=None):
     return ob
 
 
-def box_part(name, size, center, template, stud, mat, bevel=0.065):
-    """A beveled box (studs) with every face UV-mapped to its classic template region."""
+def box_part(name, size, center, template, stud, mat, bevel=0.065, vrange=(0.0, 1.0), caps=("U", "D"),
+             bevel_segments=1):
+    """A beveled box (studs) with every face UV-mapped to its classic template region. vrange (top, bottom
+    fractions) maps the side faces to a horizontal band of the template (an R15 segment of an R6 limb);
+    an end that is not in `caps` (an inner joint end) takes the band's edge row instead of the U/D square."""
     sx, sy, sz = (v * stud for v in size)
     cx, cy, cz = (v * stud for v in center)
     bm = bmesh.new()
@@ -304,8 +311,15 @@ def box_part(name, size, center, template, stud, mat, bevel=0.065):
             vcache[k] = bm.verts.new(co)
         return vcache[k]
 
+    t0, t1 = vrange
     for key, corners in faces.items():
         x0, y0, x1, y1 = template[key]
+        if key in ("F", "B", "L", "R") and (t0, t1) != (0.0, 1.0):
+            y0, y1 = y0 + (y1 - y0) * t0, y0 + (y1 - y0) * t1
+        elif key in ("U", "D") and key not in caps:
+            fx0, fy0, fx1, fy1 = template["F"]                      # inner end: the band's edge row
+            row = fy0 + (fy1 - fy0) * (t0 if key == "U" else t1)
+            x0, x1, y0, y1 = fx0, fx1, row - 1.0, row + 1.0
         # inset half a pixel so bilinear filtering never samples the neighbouring region
         u0, u1 = (x0 + 0.5) / TPL_W, (x1 - 0.5) / TPL_W
         v_top, v_bot = 1 - (y0 + 0.5) / TPL_H, 1 - (y1 - 0.5) / TPL_H
@@ -323,7 +337,7 @@ def box_part(name, size, center, template, stud, mat, bevel=0.065):
     if bevel:
         bv = ob.modifiers.new("Bevel", "BEVEL")
         bv.width = bevel * stud
-        bv.segments = 1
+        bv.segments = bevel_segments
         bv.limit_method = "ANGLE"
         bv.harden_normals = True
     return ob
@@ -1301,6 +1315,20 @@ R6_BONES = {  # bone -> (head studs, tail studs)
     "leg.R": ((-1.0, 0, 2.0), (-1.0, 0, 0.1)),
 }
 
+# R15 joints added under the R6 limbs (same direction and roll as their parent, so a rotation about local X
+# bends the same way: negative = forward. Elbow flex is negative X on the forearm, knee flex positive X on the shin)
+R15_BONES = {  # bone -> (parent, head studs, tail studs)
+    "forearm.L": ("arm.L", (1.5, 0, 3.0), (1.5, 0, 2.3)),
+    "forearm.R": ("arm.R", (-1.5, 0, 3.0), (-1.5, 0, 2.3)),
+    "hand.L":    ("forearm.L", (1.5, 0, 2.3), (1.5, 0, 2.0)),
+    "hand.R":    ("forearm.R", (-1.5, 0, 2.3), (-1.5, 0, 2.0)),
+    "shin.L":    ("leg.L", (0.5, 0, 1.0), (0.5, 0, 0.3)),
+    "shin.R":    ("leg.R", (-0.5, 0, 1.0), (-0.5, 0, 0.3)),
+    "foot.L":    ("shin.L", (0.5, 0, 0.3), (0.5, 0, 0.0)),
+    "foot.R":    ("shin.R", (-0.5, 0, 0.3), (-0.5, 0, 0.0)),
+}
+JOINT_OVERLAP = 0.08   # studs a lower segment reaches up into the one above, so a bent joint shows no gap
+
 # Roblox attachment names (R6) -> (bone, studs in rest pose world space)
 ATTACHMENTS = {
     "HatAttachment":        ("head",  (0, 0, HEAD_BOTTOM + HEAD_H)),
@@ -1320,6 +1348,127 @@ ATTACHMENTS = {
     "LeftFootAttachment":   ("leg.L", (0.5, 0, 0.0)),
     "RightFootAttachment":  ("leg.R", (-0.5, 0, 0.0)),
 }
+R15_ATTACHMENT_BONES = {   # same names and rest positions, carried by the R15 segment that holds them
+    "LeftGripAttachment": ("hand.L", (1.5, 0, 2.1)), "RightGripAttachment": ("hand.R", (-1.5, 0, 2.1)),
+    "LeftFootAttachment": ("foot.L", (0.5, 0, 0.0)), "RightFootAttachment": ("foot.R", (-0.5, 0, 0.0)),
+    "LeftElbowAttachment": ("forearm.L", (1.5, 0, 3.0)), "RightElbowAttachment": ("forearm.R", (-1.5, 0, 3.0)),
+    "LeftKneeAttachment": ("shin.L", (0.5, 0, 1.0)), "RightKneeAttachment": ("shin.R", (-0.5, 0, 1.0)),
+}
+
+
+def add_r15_bones(arm, stud):
+    """Elbows, wrists, knees and ankles under the R6 limb bones (rest pose: a straight R6 limb)."""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for name, (parent, h, t) in R15_BONES.items():
+        e = eb.get(name) or eb.new(name)
+        e.head = Vector(h) * stud
+        e.tail = Vector(t) * stud
+        e.roll = eb[parent].roll
+        e.parent = eb[parent]
+        e.use_connect = False
+        e.use_deform = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for name in R15_BONES:
+        arm.pose.bones[name].rotation_mode = "QUATERNION"
+
+
+def r15_limb(prefix, side, kind, stud, mat):
+    """One R6 limb (1x1x2 studs) as three R15 blocks: upper / lower / hand (or thigh / shin / foot), each mapped
+    to its band of the classic template so shirts and pants still line up. Returns [(object, bone)]."""
+    sx = 1.0 if side == "L" else -1.0
+    tpl = LIMB_L if side == "L" else LIMB_R
+    o = JOINT_OVERLAP
+    if kind == "arm":
+        x, z_top = 1.5 * sx, 4.0
+        segs = [("upper_arm", "arm.L", 1.00, 1.00, 3.0, 4.0),
+                ("lower_arm", "forearm.L", 0.96, 0.96, 2.3, 3.0 + o),
+                ("hand", "hand.L", 0.90, 0.90, 2.0, 2.3 + o)]
+    else:
+        x, z_top = 0.5 * sx, 2.0
+        segs = [("upper_leg", "leg.L", 1.00, 1.00, 1.0, 2.0),
+                ("lower_leg", "shin.L", 0.96, 0.96, 0.3, 1.0 + o),
+                ("foot", "foot.L", 1.00, 1.04, 0.0, 0.3 + o)]
+    out = []
+    for i, (nm, bone, w, d, z0, z1) in enumerate(segs):
+        bone = bone.replace(".L", "." + side)
+        # template band: the limb's 2 studs top -> bottom are the template's 0..1
+        t0 = max(0.0, (z_top - z1) / 2.0)
+        t1 = (z_top - z0) / 2.0
+        caps = tuple(c for c, ok in (("U", i == 0), ("D", i == 2)) if ok)
+        yoff = -(d - 1.0) / 2.0                                   # a longer foot reaches forward (-y)
+        ob = box_part(f"{prefix}_{nm}_{'left' if side == 'L' else 'right'}", (w, d, z1 - z0),
+                      (x, yoff, (z0 + z1) / 2), tpl, stud, mat, bevel=0.07, vrange=(t0, t1), caps=caps,
+                      bevel_segments=2)
+        out.append((ob, bone))
+    return out
+
+
+def bake_joint_clips(arm):
+    """Give every baked clip elbows, knees and ankles: knees flex as a leg swings forward (gait) and whenever a
+    thigh lifts (sitting, kicks, picking up), feet stay near level, elbows relax (bend more in a sprint). The
+    R6 clips only key the limb roots; this writes forearm / shin / foot keys next to them, once, at build time."""
+    def pitch(q):                                   # rotation about the bone's local X, degrees
+        return math.degrees(2.0 * math.atan2(q[1], q[0]))
+
+    def curves(act):
+        fcs = {}
+        for fc in iter_fcurves(act):
+            if fc.data_path.endswith("rotation_quaternion") and '"' in fc.data_path:
+                fcs[(fc.data_path.split('"')[1], fc.array_index)] = fc
+        return fcs
+
+    def new_curve(act, path, idx, group):
+        fcs = getattr(act, "fcurves", None)
+        try:
+            if fcs is not None:
+                return fcs.new(path, index=idx, action_group=group)
+        except (TypeError, AttributeError, RuntimeError):
+            pass
+        bag = act.layers[0].strips[0].channelbags[0]
+        return bag.fcurves.new(path, index=idx)
+
+    gains = {"walk": (52.0, 22.0), "sprint": (95.0, 85.0), "idle": (0.0, 8.0), "static": (0.0, 6.0)}
+    for act in bpy.data.actions:
+        fcs = curves(act)
+        if ("leg.L", 0) not in fcs:
+            continue
+        f0, f1 = int(act.frame_range[0]), int(act.frame_range[1])
+        frames = list(range(f0, f1 + 1))
+        gait, elbow_base = gains.get(act.name, (0.0, 10.0))
+        keys = {}
+        for side in ("L", "R"):
+            th = [pitch([fcs[("leg." + side, i)].evaluate(f) if ("leg." + side, i) in fcs else (1, 0, 0, 0)[i]
+                         for i in range(4)]) for f in frames]
+            ar = [pitch([fcs[("arm." + side, i)].evaluate(f) if ("arm." + side, i) in fcs else (1, 0, 0, 0)[i]
+                         for i in range(4)]) for f in frames]
+            n = len(frames)
+            vel = [(th[(k + 1) % n] - th[(k - 1) % n]) / 2.0 for k in range(n)] if n > 2 else [0.0] * n
+            vmax = max([-v for v in vel] + [1e-3])
+            tmax = max([t for t in th] + [1e-3])
+            knee, foot, elbow = [], [], []
+            for k in range(n):
+                swing = max(0.0, -vel[k]) / vmax if gait else 0.0
+                trail = max(0.0, th[k]) / tmax if gait else 0.0
+                kn = max(gait * (swing ** 0.8) + 0.25 * gait * trail, 0.95 * max(0.0, -th[k] - 10.0), 3.0)
+                kn = min(kn, 115.0)
+                knee.append(kn)
+                foot.append(-0.55 * (th[k] + kn) if gait else -0.5 * max(0.0, th[k] + kn - 20.0))
+                elbow.append(-(elbow_base + 0.35 * max(0.0, -ar[k] - 10.0)))
+            keys["shin." + side], keys["foot." + side], keys["forearm." + side] = knee, foot, elbow
+        for bone, vals in keys.items():
+            path = f'pose.bones["{bone}"].rotation_quaternion'
+            if (bone, 0) in fcs:
+                continue
+            cs = [new_curve(act, path, i, bone) for i in range(4)]
+            for f, deg in zip(frames, vals):
+                h = math.radians(deg) / 2.0
+                q = (math.cos(h), math.sin(h), 0.0, 0.0)
+                for i in range(4):
+                    cs[i].keyframe_points.insert(f, q[i], options={"FAST"})
+            for c in cs:
+                c.update()
 
 
 def rehome_armature(arm, stud, old_height):
@@ -1361,9 +1510,10 @@ def parent_to_bone(ob, arm, bone):
     ob.matrix_world = mw
 
 
-def add_attachments(arm, stud, prefix):
+def add_attachments(arm, stud, prefix, r15=False):
     out = {}
-    for name, (bone, p) in ATTACHMENTS.items():
+    table = dict(ATTACHMENTS, **(R15_ATTACHMENT_BONES if r15 else {}))
+    for name, (bone, p) in table.items():
         e = bpy.data.objects.new(f"{prefix}_{name}", None)
         e.empty_display_type = "ARROWS"
         e.empty_display_size = 0.08
@@ -1395,6 +1545,10 @@ def build(arm, spec, stud, prefix, faces, outfits, old_height):
     for pb in arm.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
     k = rehome_armature(arm, stud, old_height)
+    r15 = spec.get("body", "r15") == "r15"
+    if r15:
+        add_r15_bones(arm, stud)
+        bake_joint_clips(arm)
     bpy.context.view_layer.update()
 
     skin = srgb(spec.get("skin", "#EAB892"))
@@ -1412,17 +1566,25 @@ def build(arm, spec, stud, prefix, faces, outfits, old_height):
                                    faces.get("mouth"), faces.get("mouth_grid", [2, 2]))
 
     parts = {
-        "torso": (box_part(f"{prefix}_torso", (2, 1, 2), (0, 0, 3), TORSO, stud, m_torso), "spine"),
+        "torso": (box_part(f"{prefix}_torso", (2, 1, 2), (0, 0, 3), TORSO, stud, m_torso,
+                           bevel=0.075 if r15 else 0.065, bevel_segments=2 if r15 else 1), "spine"),
         "arm.L": (box_part(f"{prefix}_arm_left", (1, 1, 2), (1.5, 0, 3), LIMB_L, stud, m_arms), "arm.L"),
         "arm.R": (box_part(f"{prefix}_arm_right", (1, 1, 2), (-1.5, 0, 3), LIMB_R, stud, m_arms), "arm.R"),
         "leg.L": (box_part(f"{prefix}_leg_left", (1, 1, 2), (0.5, 0, 1), LIMB_L, stud, m_legs), "leg.L"),
         "leg.R": (box_part(f"{prefix}_leg_right", (1, 1, 2), (-0.5, 0, 1), LIMB_R, stud, m_legs), "leg.R"),
         "head": (head_mesh(f"{prefix}_head", stud, m_head), "head"),
     }
+    if r15:                                  # R15 blocks replace the four single-block limbs
+        for key in ("arm.L", "arm.R", "leg.L", "leg.R"):
+            bpy.data.objects.remove(parts.pop(key)[0])
+        for side in ("L", "R"):
+            for kind, m in (("arm", m_arms), ("leg", m_legs)):
+                for ob, bone in r15_limb(prefix, side, kind, stud, m):
+                    parts[ob.name] = (ob, bone)
     meshes = []
     for key, (ob, bone) in parts.items():
         parent_to_bone(ob, arm, bone)
-        ob["r6_part"] = key
+        ob["r6_part"] = key if key in ("torso", "head") else bone
         meshes.append(ob)
 
     acc = []
@@ -1458,7 +1620,7 @@ def build(arm, spec, stud, prefix, faces, outfits, old_height):
         if hasattr(o, "visible_shadow"):
             o.visible_shadow = not o.get("transparent", False)
         accessories.append({"object": o.name, "type": kind, "bone": "head"})
-    attachments = add_attachments(arm, stud, prefix)
+    attachments = add_attachments(arm, stud, prefix, r15=r15)
     face = {
         "type": "head_decal",
         "eyes": layers.get("eyes"),
@@ -1475,6 +1637,8 @@ def build(arm, spec, stud, prefix, faces, outfits, old_height):
         "attachments": attachments,
         "face": face,
         "stud": stud,
+        "body": "r15" if r15 else "r6",
+        "joints": sorted(R15_BONES) if r15 else [],
         "root_motion_scale": round(k, 4),
         "body_height": round((HEAD_BOTTOM + HEAD_H) * stud, 4),
         "proportions_studs": {"torso": [2, 1, 2], "arm": [1, 1, 2], "leg": [1, 1, 2],

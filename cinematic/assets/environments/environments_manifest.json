@@ -15729,6 +15729,797 @@
    ],
    "recommended_lighting": "twilight_dusk",
    "built_by": "tools/build_environment.py trainyard"
+  },
+  "supermarket_interior": {
+   "name": "Small-town supermarket at night, fluorescent tubes, three aisles and checkouts",
+   "blend": "supermarket_interior/supermarket_interior.blend",
+   "collection": "ENV_supermarket_interior",
+   "sha1": "66c819e56f95a544b9ae842005c8d9e049d925eb",
+   "bounds": {
+    "min": [
+     -20.0,
+     -25.5,
+     -0.22
+    ],
+    "max": [
+     20.0,
+     14.31,
+     4.4
+    ]
+   },
+   "spawns": {
+    "LOC_FRONT_LANE": {
+     "pos": [
+      2.5,
+      -2.4,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "AISLE_01_MID": {
+     "pos": [
+      -4.25,
+      4.5,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "AISLE_02_MID": {
+     "pos": [
+      1.25,
+      4.5,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "AISLE_03_MID": {
+     "pos": [
+      7.25,
+      4.5,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "AISLE_02_END": {
+     "pos": [
+      1.25,
+      10.9,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "CHECKOUT_COUNTER": {
+     "pos": [
+      -7.2,
+      -5.6,
+      0.0
+     ],
+     "yaw": 90.0
+    },
+    "INDOOR_BEHIND_COUNTER": {
+     "pos": [
+      -4.8,
+      -5.6,
+      0.0
+     ],
+     "yaw": -90.0
+    },
+    "ENTRANCE_DOORS": {
+     "pos": [
+      0.0,
+      -8.6,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "FREEZER_AISLE": {
+     "pos": [
+      9.3,
+      4.0,
+      0.0
+     ],
+     "yaw": -90.0
+    },
+    "DELI_COUNTER": {
+     "pos": [
+      0.0,
+      10.9,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "INDOOR_BEHIND_DELI": {
+     "pos": [
+      0.0,
+      13.0,
+      0.0
+     ],
+     "yaw": 180.0
+    }
+   },
+   "camera_waypoints": {
+    "establish_corner": {
+     "pos": [
+      10.5,
+      -9.0,
+      3.4
+     ],
+     "target": [
+      -6.0,
+      -3.0,
+      1.0
+     ],
+     "lens": 18
+    },
+    "aisle_02_down": {
+     "pos": [
+      1.25,
+      -1.2,
+      1.7
+     ],
+     "target": [
+      1.25,
+      9.0,
+      1.5
+     ],
+     "lens": 26
+    },
+    "checkout_ots": {
+     "pos": [
+      -6.6,
+      -8.2,
+      1.9
+     ],
+     "target": [
+      -6.0,
+      -2.0,
+      1.4
+     ],
+     "lens": 30
+    },
+    "deli_low": {
+     "pos": [
+      1.25,
+      9.0,
+      0.45
+     ],
+     "target": [
+      0.0,
+      12.5,
+      2.0
+     ],
+     "lens": 22
+    },
+    "entrance_in": {
+     "pos": [
+      0.0,
+      -9.4,
+      2.2
+     ],
+     "target": [
+      -1.0,
+      4.0,
+      1.4
+     ],
+     "lens": 22
+    }
+   },
+   "practical_lights": [
+    "PRACTICAL_supermarket_interior"
+   ],
+   "emissive_materials": [
+    "c_fluoro_tube",
+    "c_fridge_glow",
+    "c_night_glass",
+    "c_sign_red",
+    "c_sign_white"
+   ],
+   "water": {
+    "z": -2.0,
+    "objects": []
+   },
+   "wet_surfaces": [],
+   "blockers": [
+    {
+     "id": "ceiling",
+     "min": [
+      -12.3,
+      -10.3,
+      4.2
+     ],
+     "max": [
+      12.3,
+      14.3,
+      4.4
+     ]
+    },
+    {
+     "id": "checkout_1",
+     "min": [
+      -9.4,
+      -6.9,
+      0.0
+     ],
+     "max": [
+      -8.575,
+      -4.3,
+      1.275
+     ]
+    },
+    {
+     "id": "checkout_2",
+     "min": [
+      -6.4,
+      -6.9,
+      0.0
+     ],
+     "max": [
+      -5.575,
+      -4.3,
+      1.275
+     ]
+    },
+    {
+     "id": "checkout_3",
+     "min": [
+      -3.4,
+      -6.9,
+      0.0
+     ],
+     "max": [
+      -2.575,
+      -4.3,
+      1.275
+     ]
+    },
+    {
+     "id": "deli_counter",
+     "min": [
+      -3.0,
+      11.55,
+      0.0
+     ],
+     "max": [
+      3.0,
+      12.45,
+      1.19
+     ]
+    },
+    {
+     "id": "freezers",
+     "min": [
+      10.5,
+      -1.0,
+      0.0
+     ],
+     "max": [
+      11.9,
+      12.0,
+      2.2
+     ]
+    },
+    {
+     "id": "gondola_1",
+     "min": [
+      -7.52,
+      -0.53,
+      0.0
+     ],
+     "max": [
+      -6.48,
+      10.03,
+      2.0
+     ]
+    },
+    {
+     "id": "gondola_2",
+     "min": [
+      -2.02,
+      -0.53,
+      0.0
+     ],
+     "max": [
+      -0.98,
+      10.03,
+      2.0
+     ]
+    },
+    {
+     "id": "gondola_3",
+     "min": [
+      3.48,
+      -0.53,
+      0.0
+     ],
+     "max": [
+      4.52,
+      10.03,
+      2.0
+     ]
+    },
+    {
+     "id": "wall_e",
+     "min": [
+      11.99,
+      -10.01,
+      0.0
+     ],
+     "max": [
+      12.31,
+      14.01,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_n",
+     "min": [
+      -12.31,
+      13.99,
+      0.0
+     ],
+     "max": [
+      12.31,
+      14.31,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_door_header",
+     "min": [
+      -2.0,
+      -10.3,
+      3.0
+     ],
+     "max": [
+      2.0,
+      -10.0,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_e",
+     "min": [
+      9.0,
+      -10.3,
+      0.0
+     ],
+     "max": [
+      12.3,
+      -10.0,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_me",
+     "min": [
+      2.0,
+      -10.3,
+      0.0
+     ],
+     "max": [
+      4.0,
+      -10.0,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_mw",
+     "min": [
+      -4.0,
+      -10.3,
+      0.0
+     ],
+     "max": [
+      -2.0,
+      -10.0,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_w",
+     "min": [
+      -12.3,
+      -10.3,
+      0.0
+     ],
+     "max": [
+      -9.0,
+      -10.0,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_win_e",
+     "min": [
+      4.0,
+      -10.3,
+      0.0
+     ],
+     "max": [
+      9.0,
+      -10.0,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_win_e_glass",
+     "min": [
+      4.0,
+      -10.17,
+      0.9
+     ],
+     "max": [
+      9.0,
+      -10.13,
+      2.7
+     ]
+    },
+    {
+     "id": "wall_s_win_w",
+     "min": [
+      -9.0,
+      -10.3,
+      0.0
+     ],
+     "max": [
+      -4.0,
+      -10.0,
+      4.2
+     ]
+    },
+    {
+     "id": "wall_s_win_w_glass",
+     "min": [
+      -9.0,
+      -10.17,
+      0.9
+     ],
+     "max": [
+      -4.0,
+      -10.13,
+      2.7
+     ]
+    },
+    {
+     "id": "wall_w",
+     "min": [
+      -12.31,
+      -10.01,
+      0.0
+     ],
+     "max": [
+      -11.99,
+      14.01,
+      4.2
+     ]
+    }
+   ],
+   "walk": [
+    {
+     "id": "store_floor",
+     "min": [
+      -12.0,
+      -10.0,
+      -0.2
+     ],
+     "max": [
+      12.0,
+      14.0,
+      0.0
+     ]
+    }
+   ],
+   "recommended_lighting": "store_fluorescent",
+   "built_by": "tools/build_environment.py supermarket_interior",
+   "setting_type": "interior",
+   "location_id": "supermarket",
+   "room": {
+    "min": [
+     -12.0,
+     -10.0,
+     0.0
+    ],
+    "max": [
+     12.0,
+     14.0,
+     4.2
+    ]
+   },
+   "markers": {
+    "LOC_FRONT_LANE": {
+     "kind": "LOC",
+     "pos": [
+      2.5,
+      -2.4,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "AISLE_01_MID": {
+     "kind": "LOC",
+     "pos": [
+      -4.25,
+      4.5,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "AISLE_02_MID": {
+     "kind": "LOC",
+     "pos": [
+      1.25,
+      4.5,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "AISLE_03_MID": {
+     "kind": "LOC",
+     "pos": [
+      7.25,
+      4.5,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "AISLE_02_END": {
+     "kind": "LOC",
+     "pos": [
+      1.25,
+      10.9,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "CHECKOUT_COUNTER": {
+     "kind": "LOC",
+     "pos": [
+      -7.2,
+      -5.6,
+      0.0
+     ],
+     "yaw": 90.0
+    },
+    "INDOOR_BEHIND_COUNTER": {
+     "kind": "INDOOR",
+     "pos": [
+      -4.8,
+      -5.6,
+      0.0
+     ],
+     "yaw": -90.0
+    },
+    "ENTRANCE_DOORS": {
+     "kind": "LOC",
+     "pos": [
+      0.0,
+      -8.6,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "FREEZER_AISLE": {
+     "kind": "LOC",
+     "pos": [
+      9.3,
+      4.0,
+      0.0
+     ],
+     "yaw": -90.0
+    },
+    "DELI_COUNTER": {
+     "kind": "LOC",
+     "pos": [
+      0.0,
+      10.9,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "INDOOR_BEHIND_DELI": {
+     "kind": "INDOOR",
+     "pos": [
+      0.0,
+      13.0,
+      0.0
+     ],
+     "yaw": 180.0
+    },
+    "SURF_CHECKOUT_1": {
+     "kind": "SURF",
+     "pos": [
+      -9.0,
+      -5.6,
+      0.93
+     ],
+     "yaw": 0.0
+    },
+    "SURF_CHECKOUT_2": {
+     "kind": "SURF",
+     "pos": [
+      -6.0,
+      -5.4,
+      0.93
+     ],
+     "yaw": 0.0
+    },
+    "REGISTER_2": {
+     "kind": "SURF",
+     "pos": [
+      -5.75,
+      -6.6,
+      1.28
+     ],
+     "yaw": 0.0
+    },
+    "COVER_CART_02": {
+     "kind": "COVER",
+     "pos": [
+      1.9,
+      3.0,
+      0.0
+     ],
+     "yaw": 8.0
+    },
+    "SURF_DELI_TOP": {
+     "kind": "SURF",
+     "pos": [
+      0.0,
+      12.0,
+      1.2
+     ],
+     "yaw": 0.0
+    },
+    "SURF_SHELF_A2": {
+     "kind": "SURF",
+     "pos": [
+      -1.05,
+      4.5,
+      1.08
+     ],
+     "yaw": 0.0
+    },
+    "LANE_FRONT_A": {
+     "kind": "LANE",
+     "pos": [
+      -10.5,
+      -2.4,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "LANE_FRONT_B": {
+     "kind": "LANE",
+     "pos": [
+      10.0,
+      -2.4,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "LANE_BACK_A": {
+     "kind": "LANE",
+     "pos": [
+      -10.5,
+      11.0,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "LANE_BACK_B": {
+     "kind": "LANE",
+     "pos": [
+      8.5,
+      11.0,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "LANE_AISLE_01_A": {
+     "kind": "LANE",
+     "pos": [
+      -4.25,
+      -1.6,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "LANE_AISLE_01_B": {
+     "kind": "LANE",
+     "pos": [
+      -4.25,
+      10.6,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "LANE_AISLE_03_A": {
+     "kind": "LANE",
+     "pos": [
+      7.25,
+      -1.6,
+      0.0
+     ],
+     "yaw": 0.0
+    },
+    "LANE_AISLE_03_B": {
+     "kind": "LANE",
+     "pos": [
+      7.25,
+      10.6,
+      0.0
+     ],
+     "yaw": 0.0
+    }
+   },
+   "marker_check": {
+    "LOC_FRONT_LANE": {
+     "walls": 8,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "AISLE_01_MID": {
+     "walls": 8,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "AISLE_02_MID": {
+     "walls": 8,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "AISLE_03_MID": {
+     "walls": 8,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "AISLE_02_END": {
+     "walls": 8,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "CHECKOUT_COUNTER": {
+     "walls": 8,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "INDOOR_BEHIND_COUNTER": {
+     "walls": 7,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "ENTRANCE_DOORS": {
+     "walls": 7,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "FREEZER_AISLE": {
+     "walls": 8,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "DELI_COUNTER": {
+     "walls": 7,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    },
+    "INDOOR_BEHIND_DELI": {
+     "walls": 7,
+     "ceiling": true,
+     "floor": true,
+     "ok": true
+    }
+   }
   }
  }
 }

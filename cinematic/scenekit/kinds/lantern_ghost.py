@@ -4,7 +4,9 @@ water), carrying a swinging lantern. Its whole pose is an analytic function of t
   {"id": "ghost", "kind": "lantern_ghost", "pos": [x, y, ground_z], "yaw": deg, "scale": 1.0,
    "appear": {"at": 1.0, "dur": 2.0, "from": -4.6},   # rises out of the ground mist (spring overshoot)
    "raise_lantern": {"at": 4.0, "dur": 1.0},          # lifts the lantern up in front of the hood; it swings
-   "reach": {"at": 7.0, "dur": 0.9}}                  # the free arm shoots out toward +y, the sleeve lags
+   "reach": {"at": 7.0, "dur": 0.9, "amount": 1.0},   # the free arm shoots out toward +y, the sleeve lags
+   "smile": {"at": 9.0, "dur": 0.6}}                  # a thin glowing grin lights up under the eyes
+                                                       # (amount < 1: a shorter reach, e.g. to a till's scanner)
 Absent beats: appear is fully on, raise_lantern and reach are off (lantern held low at its side).
 Local space: +y = its front, +z up, origin on the ground under it (it hovers ~0.3 m above that).
 Anchors: eye (inside the hood), body, top, lantern (LIVE: the lantern's centre), hand (LIVE: reaching hand),
@@ -53,7 +55,8 @@ def beats(e: dict, t: float) -> dict:
     return {"appear": pieces.spring_ramp(ak, t, 0.7) if ak else 1.0,
             "appear01": pieces.ramp(ak, t),
             "raise": pieces.spring_ramp(e.get("raise_lantern"), t, 0.42) if e.get("raise_lantern") else 0.0,
-            "reach": pieces.spring_ramp(e.get("reach"), t, 0.38) if e.get("reach") else 0.0}
+            "reach": (pieces.spring_ramp(e.get("reach"), t, 0.38) * float(e["reach"].get("amount", 1.0))
+                      if e.get("reach") else 0.0)}
 
 
 def _lerp(a, b, u):

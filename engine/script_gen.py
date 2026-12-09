@@ -1,7 +1,8 @@
 """Premise -> structured beat sheet and narration script (Step 3, part 1).
 
 Two formats (config script.default_format, or --format):
-    punchline   45-60 s loop: hook, exception, 3 escalating gags, twist, punchline, comment prompt (150-200 words)
+    punchline   45-60 s loop: hook, exception, 3 escalating gags, twist, punchline + comment prompt ending
+                "Because in this town..." so the last word flows into the hook (150-200 words)
     mystery     2:00-2:45 arc in 8 parts: rule, arrival/warning, gags, slip, mystery, reveal (twist), punchline, loop hook
 
 Two writers:
@@ -114,10 +115,10 @@ PUNCHLINE_T = {
     "punchline": [
         ["And for the first time in my life, the whole town stopped and stared.",
          "Turns out it's only normal when it happens to somebody else.",
-         "Would you last one day in this town? Tell me in the comments."],
+         "Would you last one day here? Tell me in the comments. Because in this town..."],
         ["The whole street went silent. Then my mom leaned over and whispered, \"Welcome to the club.\"",
          "So now I'm the one pretending it's normal.",
-         "Could you live in this town? Let me know in the comments."],
+         "Could you live here? Let me know in the comments. Because in this town..."],
     ],
 }
 
@@ -340,7 +341,8 @@ Rules for every script:
 Formats:
 punchline (150-200 words total), beat kinds in order: hook, exception (narrator is the odd one out), escalation x3 \
 (three fast gags showing social pressure or consequences, each in a new place), twist (the rule backfires or the \
-narrator wins publicly), punchline (ends with a one-line comment prompt).
+narrator wins publicly), punchline (a short, punchy final sentence with a comment prompt, ending on the words \
+"Because in this town..." so the video loops straight back into the hook).
 mystery (360-500 words total), beat kinds in order: rule, arrival (a neighbor warns the narrator), gags (3-5 rapid \
 examples of life under the rule), slip (someone breaks the rule), mystery (clues, a night outing), reveal (the dark or \
 absurd true reason the rule exists), punchline (delivered by the mayor or a parent), loop (the last line bridges back \
